@@ -82,11 +82,10 @@ export function createApp() {
   app.use("/api/v1", api);
 
   // Serve the Flutter web build (same origin as the API) when present.
-  const webDir = path.join(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "../../app/build/web"
-  );
-  if (fs.existsSync(path.join(webDir, "index.html"))) {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const webDir = [path.join(here, "../public"), path.join(here, "../../app/build/web")]
+    .find((d) => fs.existsSync(path.join(d, "index.html")));
+  if (webDir) {
     app.use(express.static(webDir));
     app.get(/^(?!\/api\/|\/health).*/, (_req, res) =>
       res.sendFile(path.join(webDir, "index.html"))
