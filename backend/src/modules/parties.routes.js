@@ -5,6 +5,9 @@ import { Customer } from "../models/Customer.js";
 import { Supplier } from "../models/Supplier.js";
 import { Sale } from "../models/Sale.js";
 import { Payment } from "../models/Payment.js";
+import { Purchase } from "../models/Purchase.js";
+import { PurchaseReturn } from "../models/PurchaseReturn.js";
+import { SaleReturn } from "../models/SaleReturn.js";
 import { crudRouter } from "./crud.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -40,6 +43,23 @@ function partyRouter(Model, partyType, viewPerm, managePerm) {
           .sort({ createdAt: 1 });
         for (const s of sales) {
           entries.push({ type: "sale", refId: s._id, invoiceNo: s.invoiceNo, debit: s.total, credit: 0, at: s.createdAt });
+        }
+        const returns = await SaleReturn.find({ businessId: req.businessId, customerId: party._id })
+          .sort({ createdAt: 1 });
+        for (const r of returns) {
+          entries.push({ type: "sale-return", refId: r._id, debit: 0, credit: r.total, at: r.createdAt });
+        }
+      } else {
+        // Supplier: purchases debit (we owe), returns + payments credit.
+        const purchases = await Purchase.find({ businessId: req.businessId, supplierId: party._id })
+          .sort({ createdAt: 1 });
+        for (const p of purchases) {
+          entries.push({ type: "purchase", refId: p._id, invoiceNo: p.purchaseNo, debit: p.total, credit: 0, at: p.createdAt });
+        }
+        const returns = await PurchaseReturn.find({ businessId: req.businessId, supplierId: party._id })
+          .sort({ createdAt: 1 });
+        for (const r of returns) {
+          entries.push({ type: "purchase-return", refId: r._id, debit: 0, credit: r.total, at: r.createdAt });
         }
       }
       const payments = await Payment.find({

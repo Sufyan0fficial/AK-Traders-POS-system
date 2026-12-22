@@ -6,7 +6,14 @@ import "../../core/state/app_state.dart";
 import "../../core/theme/app_theme.dart";
 import "../../core/utils/money.dart";
 import "../../shared/widgets/widgets.dart";
+import "../accounting/accounting_screen.dart";
 import "../customers/customers_screen.dart";
+import "../inventory/transfer_screen.dart";
+import "../purchases/purchases_screen.dart";
+import "../quotations/quotations_screen.dart";
+import "../reports/reports_screen.dart";
+import "../sales/sale_return_screen.dart";
+import "../suppliers/suppliers_screen.dart";
 
 /// More tab: account/business settings + entry points to modules.
 /// Modules not yet built are listed honestly as "Coming soon" — they are
@@ -70,11 +77,65 @@ class MoreScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         AppListRow(
+          icon: Icons.local_shipping_outlined,
+          title: "Suppliers",
+          subtitle: "Supplier list, ledgers, payables",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SuppliersScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.shopping_bag_outlined,
+          title: "Purchases",
+          subtitle: "Stock purchases from suppliers",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const PurchasesScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
           icon: Icons.receipt_long_outlined,
           title: "Sales history",
-          subtitle: "Recent invoices for this business",
+          subtitle: "Recent invoices — tap one to record a return",
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const SalesHistoryScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.request_quote_outlined,
+          title: "Quotations",
+          subtitle: "Quotes you can convert into sales",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const QuotationsScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.swap_horiz,
+          title: "Stock transfer",
+          subtitle: "Move stock between stores and warehouses",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const StockTransferScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.account_balance_outlined,
+          title: "Accounting",
+          subtitle: "Cash/bank accounts, income & expenses",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AccountingScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.bar_chart_outlined,
+          title: "Reports",
+          subtitle: "Sales, profit and stock summaries",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ReportsScreen()),
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -82,11 +143,12 @@ class MoreScreen extends StatelessWidget {
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         const SizedBox(height: AppSpacing.sm),
         ...const [
-          (Icons.shopping_bag_outlined, "Purchases & suppliers"),
-          (Icons.account_balance_outlined, "Accounting, income & expenses"),
           (Icons.groups_outlined, "HRM, attendance & payroll"),
-          (Icons.bar_chart_outlined, "Reports & analytics"),
-          (Icons.warehouse_outlined, "Warehouses & stock transfers"),
+          (Icons.handshake_outlined, "Loans & investors"),
+          (Icons.factory_outlined, "Production management"),
+          (Icons.storefront_outlined, "Online store"),
+          (Icons.smart_toy_outlined, "AI assistant"),
+          (Icons.print_outlined, "Printing & PDF invoices"),
           (Icons.settings_outlined, "Business settings"),
         ].map(
           (item) => Padding(
@@ -215,6 +277,15 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                             ].join(" · "),
                             trailing:
                                 Money.format(s.total, currency: currency),
+                            onTap: () async {
+                              final changed =
+                                  await Navigator.of(context).push<bool>(
+                                MaterialPageRoute(
+                                    builder: (_) =>
+                                        SaleReturnScreen(sale: s)),
+                              );
+                              if (changed == true) _load();
+                            },
                           );
                         },
                       ),

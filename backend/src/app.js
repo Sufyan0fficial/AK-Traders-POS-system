@@ -14,6 +14,10 @@ import { customersRouter, suppliersRouter } from "./modules/parties.routes.js";
 import salesRoutes from "./modules/sales.routes.js";
 import paymentsRoutes from "./modules/payments.routes.js";
 import reportsRoutes from "./modules/reports.routes.js";
+import purchasesRoutes from "./modules/purchases.routes.js";
+import returnsRoutes from "./modules/returns.routes.js";
+import quotationsRoutes from "./modules/quotations.routes.js";
+import { accountsRouter, transactionsRouter } from "./modules/accounting.routes.js";
 
 export function createApp() {
   const app = express();
@@ -40,6 +44,11 @@ export function createApp() {
   api.use("/sales", salesRoutes);
   api.use("/payments", paymentsRoutes);
   api.use("/reports", reportsRoutes);
+  api.use("/purchases", purchasesRoutes);
+  api.use("/quotations", quotationsRoutes);
+  api.use("/accounts", accountsRouter);
+  api.use("/transactions", transactionsRouter);
+  api.use("/", returnsRoutes); // /sales/:id/returns, /sale-returns
   app.use("/api/v1", api);
 
   app.use(notFoundHandler);

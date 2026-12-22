@@ -9,5 +9,7 @@ const schema = new mongoose.Schema({
   logoUrl: { type: String, default: "" },
   settings: { type: Object, default: {} },
   invoiceSeq: { type: Number, default: 0 }, // per-business invoice counter
+  purchaseSeq: { type: Number, default: 0 },
+  quotationSeq: { type: Number, default: 0 },
 }, { timestamps: true });
 export const Business = mongoose.model("Business", schema);

@@ -207,6 +207,7 @@ class Sale {
   final int due;
   final String createdAt;
   final String status;
+  final List<DocumentItem> items;
 
   const Sale({
     required this.id,
@@ -217,6 +218,7 @@ class Sale {
     this.due = 0,
     this.createdAt = "",
     this.status = "",
+    this.items = const [],
   });
 
   factory Sale.fromJson(Map<String, dynamic> j) => Sale(
@@ -231,6 +233,11 @@ class Sale {
         due: _i(j["due"]),
         createdAt: _s(j["createdAt"]),
         status: _s(j["status"]),
+        items: j["items"] is List
+            ? (j["items"] as List)
+                .map((e) => DocumentItem.fromJson(asItemMap(e)))
+                .toList()
+            : const [],
       );
 }
 
@@ -277,4 +284,288 @@ class DashboardStats {
         productCount: _i(j["productCount"] ?? j["totalProducts"]),
         customerCount: _i(j["customerCount"] ?? j["totalCustomers"]),
       );
+}
+
+Map<String, dynamic> asItemMap(dynamic v) =>
+    v is Map ? v.map((k, value) => MapEntry(k.toString(), value)) : {};
+
+/// Generic line item shared by purchases, quotations and sale returns.
+/// [price] is the unit price in minor units.
+class DocumentItem {
+  final String productId;
+  final String name;
+  final int quantity;
+  final int price;
+
+  const DocumentItem({
+    required this.productId,
+    this.name = "",
+    required this.quantity,
+    required this.price,
+  });
+
+  int get lineTotal => price * quantity;
+
+  factory DocumentItem.fromJson(Map<String, dynamic> j) => DocumentItem(
+        productId: _s(j["productId"] is Map
+            ? (j["productId"] as Map)["_id"]
+            : j["productId"]),
+        name: _s(j["name"] ??
+            j["productName"] ??
+            (j["productId"] is Map ? (j["productId"] as Map)["name"] : "")),
+        quantity: _i(j["quantity"] ?? j["qty"]),
+        price: _i(j["price"] ?? j["unitPrice"] ?? j["costPrice"]),
+      );
+
+  Map<String, dynamic> toPayload() => {
+        "productId": productId,
+        "qty": quantity,
+        "quantity": quantity,
+        "price": price,
+      };
+
+  DocumentItem copyWith({int? quantity, int? price}) => DocumentItem(
+        productId: productId,
+        name: name,
+        quantity: quantity ?? this.quantity,
+        price: price ?? this.price,
+      );
+}
+
+class Supplier {
+  final String id;
+  final String name;
+  final String phone;
+  final String email;
+  final String address;
+  final int balance; // minor units; positive = business owes the supplier
+
+  const Supplier({
+    required this.id,
+    required this.name,
+    this.phone = "",
+    this.email = "",
+    this.address = "",
+    this.balance = 0,
+  });
+
+  factory Supplier.fromJson(Map<String, dynamic> j) => Supplier(
+        id: _s(j["id"] ?? j["_id"]),
+        name: _s(j["name"]),
+        phone: _s(j["phone"]),
+        email: _s(j["email"]),
+        address: _s(j["address"]),
+        balance: _i(j["balance"] ?? j["dueBalance"] ?? j["openingBalance"]),
+      );
+
+  Map<String, dynamic> toPayload() => {
+        "name": name,
+        "phone": phone,
+        "email": email,
+        "address": address,
+      };
+}
+
+class Purchase {
+  final String id;
+  final String invoiceNo;
+  final String supplierId;
+  final String supplierName;
+  final int total;
+  final int paid;
+  final int due;
+  final String createdAt;
+  final String status;
+  final List<DocumentItem> items;
+
+  const Purchase({
+    required this.id,
+    this.invoiceNo = "",
+    this.supplierId = "",
+    this.supplierName = "",
+    this.total = 0,
+    this.paid = 0,
+    this.due = 0,
+    this.createdAt = "",
+    this.status = "",
+    this.items = const [],
+  });
+
+  factory Purchase.fromJson(Map<String, dynamic> j) => Purchase(
+        id: _s(j["id"] ?? j["_id"]),
+        invoiceNo: _s(j["invoiceNo"] ?? j["purchaseNo"] ?? j["reference"]),
+        supplierId: _s(j["supplierId"] is Map
+            ? (j["supplierId"] as Map)["_id"]
+            : j["supplierId"]),
+        supplierName: _s(j["supplierName"] ??
+            (j["supplierId"] is Map
+                ? (j["supplierId"] as Map)["name"]
+                : "")),
+        total: _i(j["total"]),
+        paid: _i(j["paid"]),
+        due: _i(j["due"]),
+        createdAt: _s(j["createdAt"] ?? j["date"]),
+        status: _s(j["status"]),
+        items: j["items"] is List
+            ? (j["items"] as List)
+                .map((e) => DocumentItem.fromJson(asItemMap(e)))
+                .toList()
+            : const [],
+      );
+}
+
+class Quotation {
+  final String id;
+  final String quoteNo;
+  final String customerId;
+  final String customerName;
+  final int total;
+  final String validUntil;
+  final String createdAt;
+  final String status; // draft / sent / accepted / converted / expired
+  final List<DocumentItem> items;
+
+  const Quotation({
+    required this.id,
+    this.quoteNo = "",
+    this.customerId = "",
+    this.customerName = "",
+    this.total = 0,
+    this.validUntil = "",
+    this.createdAt = "",
+    this.status = "",
+    this.items = const [],
+  });
+
+  factory Quotation.fromJson(Map<String, dynamic> j) => Quotation(
+        id: _s(j["id"] ?? j["_id"]),
+        quoteNo: _s(j["quoteNo"] ?? j["quotationNo"] ?? j["invoiceNo"]),
+        customerId: _s(j["customerId"] is Map
+            ? (j["customerId"] as Map)["_id"]
+            : j["customerId"]),
+        customerName: _s(j["customerName"] ??
+            (j["customerId"] is Map
+                ? (j["customerId"] as Map)["name"]
+                : "")),
+        total: _i(j["total"]),
+        validUntil: _s(j["validUntil"] ?? j["expiryDate"]),
+        createdAt: _s(j["createdAt"]),
+        status: _s(j["status"]),
+        items: j["items"] is List
+            ? (j["items"] as List)
+                .map((e) => DocumentItem.fromJson(asItemMap(e)))
+                .toList()
+            : const [],
+      );
+}
+
+/// A stock location: a store or a warehouse.
+class StockLocation {
+  final String id;
+  final String name;
+  final String kind; // "store" | "warehouse"
+
+  const StockLocation(
+      {required this.id, required this.name, required this.kind});
+
+  factory StockLocation.fromJson(Map<String, dynamic> j, String kind) =>
+      StockLocation(
+        id: _s(j["id"] ?? j["_id"]),
+        name: _s(j["name"]),
+        kind: _s(j["kind"] ?? j["type"]).isEmpty
+            ? kind
+            : _s(j["kind"] ?? j["type"]),
+      );
+
+  String get label => "$name (${kind == "warehouse" ? "Warehouse" : "Store"})";
+}
+
+class Account {
+  final String id;
+  final String name;
+  final String type; // cash | bank
+  final int balance; // minor units
+
+  const Account({
+    required this.id,
+    required this.name,
+    this.type = "cash",
+    this.balance = 0,
+  });
+
+  factory Account.fromJson(Map<String, dynamic> j) => Account(
+        id: _s(j["id"] ?? j["_id"]),
+        name: _s(j["name"]),
+        type: _s(j["type"]).isEmpty ? "cash" : _s(j["type"]),
+        balance: _i(j["balance"] ?? j["openingBalance"]),
+      );
+}
+
+class TransactionEntry {
+  final String id;
+  final String type; // income | expense
+  final String category;
+  final String accountId;
+  final String accountName;
+  final int amount; // minor units
+  final String date;
+  final String note;
+
+  const TransactionEntry({
+    required this.id,
+    required this.type,
+    this.category = "",
+    this.accountId = "",
+    this.accountName = "",
+    this.amount = 0,
+    this.date = "",
+    this.note = "",
+  });
+
+  bool get isIncome => type == "income";
+
+  factory TransactionEntry.fromJson(Map<String, dynamic> j) =>
+      TransactionEntry(
+        id: _s(j["id"] ?? j["_id"]),
+        type: _s(j["type"]).isEmpty ? "expense" : _s(j["type"]),
+        category: _s(j["category"]),
+        accountId: _s(j["accountId"] is Map
+            ? (j["accountId"] as Map)["_id"]
+            : j["accountId"]),
+        accountName: _s(j["accountName"] ??
+            (j["accountId"] is Map ? (j["accountId"] as Map)["name"] : "")),
+        amount: _i(j["amount"]),
+        date: _s(j["date"] ?? j["createdAt"]),
+        note: _s(j["note"] ?? j["description"]),
+      );
+}
+
+/// Flexible report payload: headline figures + optional rows, parsed
+/// defensively because report shapes vary per endpoint.
+class ReportSummary {
+  final Map<String, int> figures; // label -> minor units (or count)
+  final List<Map<String, dynamic>> rows;
+
+  const ReportSummary({this.figures = const {}, this.rows = const []});
+
+  factory ReportSummary.fromJson(Map<String, dynamic> j) {
+    final figures = <String, int>{};
+    j.forEach((k, v) {
+      if (v is num) figures[k] = v.round();
+      if (v is Map) {
+        // e.g. sales report nests headline figures under "summary".
+        v.forEach((sk, sv) {
+          if (sv is num) figures[sk.toString()] = sv.round();
+        });
+      }
+    });
+    var rows = <Map<String, dynamic>>[];
+    for (final key in ["rows", "items", "results", "byDay", "byProduct"]) {
+      if (j[key] is List) {
+        rows = (j[key] as List).map(asItemMap).toList();
+        break;
+      }
+    }
+    return ReportSummary(figures: figures, rows: rows);
+  }
 }

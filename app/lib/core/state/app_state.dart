@@ -14,7 +14,13 @@ class AppState extends ChangeNotifier {
         businesses = BusinessService(api),
         catalog = CatalogService(api),
         sales = SalesService(api),
-        customers = CustomerService(api);
+        customers = CustomerService(api),
+        suppliers = SupplierService(api),
+        purchases = PurchaseService(api),
+        quotations = QuotationService(api),
+        transfers = TransferService(api),
+        accounting = AccountingService(api),
+        reports = ReportsService(api);
 
   final ApiClient api;
   final AuthService auth;
@@ -22,6 +28,12 @@ class AppState extends ChangeNotifier {
   final CatalogService catalog;
   final SalesService sales;
   final CustomerService customers;
+  final SupplierService suppliers;
+  final PurchaseService purchases;
+  final QuotationService quotations;
+  final TransferService transfers;
+  final AccountingService accounting;
+  final ReportsService reports;
 
   AppPhase phase = AppPhase.loading;
   User? user;

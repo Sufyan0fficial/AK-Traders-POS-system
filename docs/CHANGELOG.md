@@ -19,3 +19,17 @@
 - Not built: purchases/returns, sale returns, quotations, stock transfers, accounting, HRM/payroll, loans/investors, assets, warranty, production, online store, notifications, AI assistant, printing/PDF, password-reset email (endpoint returns not-configured), OpenAPI spec.
 
 - 2026-12-22: Pushed to https://github.com/Sufyan0fficial/AK-Traders-POS-system (main).
+
+## 2026-12-22 — Flutter Phase 3 screens
+- Purchases (list/create), Suppliers (list/add/ledger/pay), sale returns from sales history, stock transfers, quotations (list/create/convert), accounting (accounts, income/expense), reports (sales/profit/stock) added to the Flutter app, wired to the documented API; More tab navigation updated; HRM/payroll, loans, production, online store, AI, printing remain marked Planned. Source only — uncompiled in this environment.
+
+## 2026-12-22 — Backend Phase 3 modules (purchases, returns, transfers, quotations, accounting, reports)
+- New models: Purchase, PurchaseReturn, SaleReturn, StockTransfer, Quotation, Account, Transaction. Business gained purchaseSeq/quotationSeq; Sale gained returnedTotal.
+- Purchases: create (stock in, supplier due, cost-price update, `PUR-000001` numbering, purchase-time payment to supplier ledger), list/get, purchase returns (stock out, due reduced first, remainder refund, over-return rejected). Payments can now settle a purchase due (`refType:"purchase"`).
+- Sale returns: `POST/GET /sales/:id/returns`, `GET /sale-returns` (stock back, due reduced first, remainder refund, over-return rejected). Customer/supplier ledgers now include returns and purchases.
+- Stock transfers: `POST/GET /inventory/transfers` (+ `/:id`) between stores/warehouses with transferOut/transferIn movements and rollback on insufficient stock.
+- Quotations: CRUD + status, `POST /quotations/:id/convert` creates a sale at quoted prices (one-time; double-convert → 409). Sales creation extracted to shared `createSaleRecord`.
+- Accounting: cash/bank accounts with opening balance + maintained balance, income/expense/transfer transactions (insufficient-balance rejected, delete reverses balance), all behind `accounting.manage`.
+- Reports: `GET /reports/sales` (by-day + returns + net, date filters), `/reports/profit` (revenue ex-tax − COGS at current costPrice − expenses + other income), `/reports/stock` (value at cost/sale, low-stock), `/reports/due` (customer + supplier dues). Dashboard report unchanged.
+- Tests: new `tests/modules.test.js` (18 tests) incl. tenant isolation for purchases/accounting and cashier RBAC denials. `npm test` → **34/34 passing** (16 existing + 18 new). Vitest set to run test files serially (each spins its own in-memory MongoDB).
+- Not built: HRM/payroll, loans/investors, production, online store, assets, warranty, notifications, AI assistant, printing/PDF, tax report/export, PO workflow, recurring transactions, reconciliation.

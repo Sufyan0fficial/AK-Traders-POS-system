@@ -4,6 +4,7 @@ import { Payment } from "../models/Payment.js";
 import { Customer } from "../models/Customer.js";
 import { Supplier } from "../models/Supplier.js";
 import { Sale } from "../models/Sale.js";
+import { Purchase } from "../models/Purchase.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { validate } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -40,6 +41,12 @@ router.post("/", requirePermission("payments.create"), validate(createSchema),
       if (!sale) throw notFound("Sale not found in this business");
       if (amount > sale.due) throw badRequest("Payment exceeds sale due amount");
     }
+    let purchase = null;
+    if (refType === "purchase" && refId) {
+      purchase = await Purchase.findOne({ _id: refId, businessId: req.businessId });
+      if (!purchase) throw notFound("Purchase not found in this business");
+      if (amount > purchase.due) throw badRequest("Payment exceeds purchase due amount");
+    }
 
     const payment = await Payment.create({
       businessId: req.businessId, partyType, partyId, amount, method,
@@ -52,7 +59,17 @@ router.post("/", requirePermission("payments.create"), validate(createSchema),
       sale.status = sale.due === 0 ? "completed" : "partial";
       await sale.save();
     }
-    res.status(201).json({ data: payment, ...(sale ? { sale } : {}) });
+    if (purchase) {
+      purchase.paid += amount;
+      purchase.due -= amount;
+      purchase.status = purchase.due === 0 ? "completed" : "partial";
+      await purchase.save();
+    }
+    res.status(201).json({
+      data: payment,
+      ...(sale ? { sale } : {}),
+      ...(purchase ? { purchase } : {}),
+    });
   }));
 
 router.get("/", requirePermission("sales.view"), asyncHandler(async (req, res) => {

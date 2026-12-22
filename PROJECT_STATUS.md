@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 1/2 — Backend core built & tested; Flutter app source written (uncompiled). The project is **not** complete; many modules remain planned (see below).
+**Current phase:** Phase 3 backend modules built & tested (34/34); Flutter app source written (uncompiled), app UI for Phase 3 modules not yet built. The project is **not** complete; many modules remain planned (see below).
 
 ## Completed
 - Workspace inspection (2026-12-22): no existing POS code; **reference APK not found** anywhere in `~/workspace`.
@@ -9,7 +9,8 @@
 
 ## Pending
 - First end-to-end run on the user's machine: backend against a real MongoDB + Flutter app compile/run (app source is uncompiled — see Flutter App section below).
-- Phase 3+ modules (purchases, transfers, quotations, accounting, reports suite, HRM, etc.) — planned only, see FEATURE_INVENTORY.md and the Backend section's not-built list.
+- Flutter UI for Phase 3 modules (purchases, returns, transfers, quotations, accounting, reports screens) — backend APIs ready.
+- Remaining planned modules: HRM/payroll, loans/investors, production, online store, assets, warranty, notifications, AI assistant, printing/PDF — see FEATURE_INVENTORY.md.
 
 ## Blocked
 - Nothing blocked. Reference APK analysis was dropped 2026-12-22: the user confirmed he has no reference APK or screens and directed development from the spec alone, so UX workflows are our own design, not verified against a reference.
@@ -24,7 +25,7 @@ Flutter (Android-first) → REST API (Node/Express, JWT, RBAC) → MongoDB (Mong
 Backend and Flutter dependencies are listed in the Backend and Flutter App sections below.
 
 ## Tests Executed
-Backend: `npm test` → 16/16 passing (details below). Flutter app: none — no Dart toolchain in this environment; brace-balance check only.
+Backend: `npm test` → 34/34 passing (16 core + 18 Phase 3 module tests). Flutter app: none — no Dart toolchain in this environment; brace-balance check only.
 
 ## Known Issues
 - Flutter app uncompiled until first run on the user's machine. Offline-mode requirement undecided (assumed out of Phase 1). See Backend section for backend limitations.
@@ -46,3 +47,16 @@ Run backend against a real MongoDB (local/Atlas) + Flutter app end-to-end on the
 - Tests: `npm test` → **16/16 passing** (auth flow, refresh rotation + multi-device independence, logout revocation, business/membership, cashier RBAC denials, product/stock/barcode, POS totals+tax+discount+due+stock decrement, oversell/due-without-customer rejection, due collection + ledger balance, tenant isolation, dashboard). Note: in this sandbox the mongodb-memory-server binary download was blocked by the proxy; binary was fetched via curl into `~/.cache/mongodb-binaries/` — on a normal machine `npm test` downloads it automatically.
 - Known issues / not built: purchases & returns, sale returns, quotations, stock transfers, accounting, HRM/payroll, loans/investors, assets, warranty, production, online store, notifications, AI assistant, printing/PDF, OpenAPI; `POST /auth/forgot-password` returns not-configured (no email provider); sales stock decrement uses compensating rollback rather than Mongo transactions (standalone MongoDB has none — revisit with replica set/Atlas).
 - Next recommended task: run backend against a real MongoDB (local/Atlas) + Flutter app end-to-end on user's machine; then Phase 3 modules (purchases, transfers, quotations, accounting, reports suite).
+
+## Flutter App — Phase 3 Screens (2026-12-22, later same day)
+- Added (source only, still **uncompiled** — no Flutter/Dart in this environment), wired to the documented API contract: Purchases list + create (supplier picker, line items at cost price, discount/tax, paid/due); Suppliers list/search/add + ledger + pay-supplier; sale-return flow from Sales history (tap invoice → item quantities + refund → `POST /sales/:id/returns`); Stock transfer (store/warehouse locations from `/stores` + `/warehouses`, items → `POST /inventory/transfers`); Quotations list/create/convert-to-sale; Accounting (cash/bank accounts + balances, income/expense list with filter + add); Reports (sales/profit/stock summaries as KPI cards + rows). Every screen has loading/empty/error/success states.
+- New files: `app/lib/features/purchases/purchases_screen.dart`, `suppliers/suppliers_screen.dart`, `sales/sale_return_screen.dart`, `inventory/transfer_screen.dart`, `quotations/quotations_screen.dart`, `accounting/accounting_screen.dart`, `reports/reports_screen.dart`, `app/lib/shared/widgets/document_items_editor.dart` (shared line-items editor). Models added (`Supplier`, `Purchase`, `Quotation`, `DocumentItem`, `StockLocation`, `Account`, `TransactionEntry`, `ReportSummary`; `Sale.items`) and services (`SupplierService`, `PurchaseService`, `QuotationService`, `TransferService`, `AccountingService`, `ReportsService`, sale detail/return) in existing style; exposed via `AppState`. More tab now navigates to all of the above.
+- Still Planned in app (honestly marked in More tab): HRM/attendance/payroll, loans & investors, production, online store, AI assistant, printing/PDF, business settings; also barcode scanning, notifications, assets, warranty.
+- Checks: brace-balance + import-resolution sanity pass on all 27 Dart files (~6,500 lines). No analyzer/compiler run possible here; backend endpoints for these screens were being added in parallel, so parsers are defensive about response shapes.
+
+## Backend Phase 3 (2026-12-22)
+- Added: purchases + purchase returns (supplier due/ledger, cost-price update), sale returns (stock back, due/refund split), stock transfers between stores/warehouses, quotations + convert-to-sale, accounting (cash/bank accounts, income/expense/transfer transactions, maintained balances), reports (sales by day, profit, stock value, dues) with date filters.
+- New models: Purchase, PurchaseReturn, SaleReturn, StockTransfer, Quotation, Account, Transaction. Shared helpers in `src/modules/helpers.js`; sales creation extracted to `createSaleRecord` for quotation conversion.
+- Tests: `tests/modules.test.js` 18 new tests (incl. tenant isolation for purchases/accounting, cashier RBAC); full suite **34/34 passing**.
+- Known limitations: profit COGS uses current product costPrice (no historical cost layers); transfers are immediate (no in-transit state); accounting is single-entry income/expense (no double-entry journal/reconciliation); returns use compensating rollback, not Mongo transactions; Flutter screens for these modules not built yet.
+- Next recommended task: Flutter UI for Phase 3 modules + first end-to-end run on user's machine; then HRM/loans/etc. on go-ahead.

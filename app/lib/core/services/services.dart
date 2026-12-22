@@ -144,6 +144,23 @@ class SalesService {
     return Sale.fromJson(asMap(data));
   }
 
+  Future<Sale> sale(String id) async =>
+      Sale.fromJson(asMap(await _api.get("/sales/$id")));
+
+  /// Record a return against a sale. The backend restores stock,
+  /// reduces customer due first and refunds any remainder in cash.
+  Future<void> createReturn({
+    required String saleId,
+    required List<DocumentItem> items,
+    String reason = "",
+  }) =>
+      _api.post("/sales/$saleId/returns", body: {
+        "items": items
+            .map((i) => {"productId": i.productId, "qty": i.quantity})
+            .toList(),
+        if (reason.isNotEmpty) "reason": reason,
+      });
+
   Future<List<Sale>> sales() async {
     final data = await _api.get("/sales", query: {"limit": "100"});
     return asMapList(data).map(Sale.fromJson).toList();
@@ -188,4 +205,192 @@ class CustomerService {
         "amount": amount,
         "method": paymentMethod,
       });
+}
+
+class SupplierService {
+  SupplierService(this._api);
+  final ApiClient _api;
+
+  Future<List<Supplier>> suppliers({String query = ""}) async {
+    final data = await _api.get("/suppliers",
+        query: {if (query.isNotEmpty) "q": query, "limit": "200"});
+    return asMapList(data).map(Supplier.fromJson).toList();
+  }
+
+  Future<Supplier> createSupplier(Supplier supplier) async =>
+      Supplier.fromJson(
+          asMap(await _api.post("/suppliers", body: supplier.toPayload())));
+
+  Future<List<LedgerEntry>> ledger(String supplierId) async {
+    final data = await _api.get("/suppliers/$supplierId/ledger");
+    final map = asMap(data);
+    final entries = map.isNotEmpty && map.containsKey("entries")
+        ? asMapList(map)
+        : asMapList(data);
+    return entries.map(LedgerEntry.fromJson).toList();
+  }
+
+  /// Pay a supplier against outstanding dues (minor units).
+  Future<void> paySupplier({
+    required String supplierId,
+    required int amount,
+    String paymentMethod = "cash",
+  }) =>
+      _api.post("/payments", body: {
+        "partyType": "supplier",
+        "partyId": supplierId,
+        "amount": amount,
+        "method": paymentMethod,
+      });
+}
+
+class PurchaseService {
+  PurchaseService(this._api);
+  final ApiClient _api;
+
+  Future<List<Purchase>> purchases() async {
+    final data = await _api.get("/purchases", query: {"limit": "100"});
+    return asMapList(data).map(Purchase.fromJson).toList();
+  }
+
+  /// Create a purchase. All money values are minor units; due is
+  /// derived server-side as total - paid.
+  Future<Purchase> createPurchase({
+    required String supplierId,
+    required List<DocumentItem> items,
+    int discount = 0,
+    required int paid,
+    String paymentMethod = "cash",
+  }) async {
+    final data = await _api.post("/purchases", body: {
+      "supplierId": supplierId,
+      "items": items.map((i) => i.toPayload()).toList(),
+      "discount": discount,
+      "paid": paid,
+      "paymentMethod": paymentMethod,
+    });
+    return Purchase.fromJson(asMap(data));
+  }
+}
+
+class QuotationService {
+  QuotationService(this._api);
+  final ApiClient _api;
+
+  Future<List<Quotation>> quotations() async {
+    final data = await _api.get("/quotations", query: {"limit": "100"});
+    return asMapList(data).map(Quotation.fromJson).toList();
+  }
+
+  Future<Quotation> createQuotation({
+    String? customerId,
+    required List<DocumentItem> items,
+    int discount = 0,
+    String? validUntil,
+  }) async {
+    final data = await _api.post("/quotations", body: {
+      if (customerId != null && customerId.isNotEmpty)
+        "customerId": customerId,
+      "items": items.map((i) => i.toPayload()).toList(),
+      "discount": discount,
+      if (validUntil != null && validUntil.isNotEmpty)
+        "validUntil": validUntil,
+    });
+    return Quotation.fromJson(asMap(data));
+  }
+
+  /// Convert an accepted quotation into a sale.
+  Future<Sale> convert(String quotationId) async => Sale.fromJson(
+      asMap(await _api.post("/quotations/$quotationId/convert")));
+}
+
+class TransferService {
+  TransferService(this._api);
+  final ApiClient _api;
+
+  /// Stores + warehouses as one list of stock locations.
+  Future<List<StockLocation>> locations() async {
+    final stores = await _api.get("/stores", query: {"limit": "200"});
+    final warehouses =
+        await _api.get("/warehouses", query: {"limit": "200"});
+    return [
+      ...asMapList(stores).map((j) => StockLocation.fromJson(j, "store")),
+      ...asMapList(warehouses)
+          .map((j) => StockLocation.fromJson(j, "warehouse")),
+    ];
+  }
+
+  Future<void> createTransfer({
+    required StockLocation from,
+    required StockLocation to,
+    required List<DocumentItem> items,
+  }) =>
+      _api.post("/inventory/transfers", body: {
+        "fromLocationId": from.id,
+        "fromLocationType": from.kind,
+        "toLocationId": to.id,
+        "toLocationType": to.kind,
+        "items": items
+            .map((i) => {"productId": i.productId, "qty": i.quantity})
+            .toList(),
+      });
+}
+
+class AccountingService {
+  AccountingService(this._api);
+  final ApiClient _api;
+
+  Future<List<Account>> accounts() async {
+    final data = await _api.get("/accounts", query: {"limit": "200"});
+    return asMapList(data).map(Account.fromJson).toList();
+  }
+
+  Future<Account> createAccount({
+    required String name,
+    required String type,
+    int openingBalance = 0,
+  }) async =>
+      Account.fromJson(asMap(await _api.post("/accounts", body: {
+        "name": name,
+        "type": type,
+        "openingBalance": openingBalance,
+      })));
+
+  Future<List<TransactionEntry>> transactions({String? type}) async {
+    final data = await _api.get("/transactions", query: {
+      "limit": "100",
+      if (type != null && type.isNotEmpty) "type": type,
+    });
+    return asMapList(data).map(TransactionEntry.fromJson).toList();
+  }
+
+  Future<TransactionEntry> createTransaction({
+    required String type, // income | expense
+    required String category,
+    required String accountId,
+    required int amount,
+    String note = "",
+  }) async =>
+      TransactionEntry.fromJson(
+          asMap(await _api.post("/transactions", body: {
+        "type": type,
+        "category": category,
+        "accountId": accountId,
+        "amount": amount,
+        if (note.isNotEmpty) "note": note,
+      })));
+}
+
+class ReportsService {
+  ReportsService(this._api);
+  final ApiClient _api;
+
+  Future<ReportSummary> sales() async =>
+      ReportSummary.fromJson(asMap(await _api.get("/reports/sales")));
+
+  Future<ReportSummary> profit() async =>
+      ReportSummary.fromJson(asMap(await _api.get("/reports/profit")));
+
+  Future<ReportSummary> stock() async =>
+      ReportSummary.fromJson(asMap(await _api.get("/reports/stock")));
 }

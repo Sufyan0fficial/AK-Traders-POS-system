@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AK Traders POS — Preview</title>
+<style>
+*{box-sizing:border-box;font-family:Segoe UI,system-ui,sans-serif}body{margin:0;background:#eef1f6;color:#17202b}
+.phone{max-width:430px;margin:0 auto;background:#f7f8fb;min-height:100vh;box-shadow:0 0 30px #0002}
+header{background:#14532d;color:#fff;padding:16px}header h1{font-size:19px;margin:0}header p{margin:3px 0 0;opacity:.85;font-size:13px}
+nav{display:flex;background:#fff;border-bottom:1px solid #e2e6ee;position:sticky;top:0}
+nav button{flex:1;padding:12px 4px;border:0;background:none;font-weight:600;color:#667085;cursor:pointer}
+nav button.on{color:#14532d;border-bottom:3px solid #16a34a}
+main{padding:16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:#fff;border:1px solid #e2e6ee;border-radius:14px;padding:14px}
+.kpi b{font-size:21px;display:block}.kpi span{color:#667085;font-size:12px}
+.prod{cursor:pointer}.prod:active{transform:scale(.98)}.price{color:#15803d;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eef1f6}
+button.act{background:#16a34a;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:700;width:100%;cursor:pointer}
+input{width:100%;padding:11px;border:1px solid #cfd6e1;border-radius:10px;margin:6px 0 12px}
+.mut{color:#667085;font-size:13px}.hide{display:none}h2{font-size:16px}
+.qty button{width:28px;height:28px;border-radius:8px;border:1px solid #cfd6e1;background:#fff;cursor:pointer}
+</style></head><body><div class="phone">
+<header><h1>AK Traders POS</h1><p>Main Store · Owner · Preview with sample data</p></header>
+<nav>
+<button class="on" onclick="tab('dash',this)">Dashboard</button>
+<button onclick="tab('pos',this)">POS</button>
+<button onclick="tab('inv',this)">Inventory</button>
+<button onclick="tab('cus',this)">Customers</button>
+</nav><main>
+<section id="dash"><div class="grid">
+<div class="card kpi"><span>Today's Sales</span><b id="kSales">Rs 48,250</b></div>
+<div class="card kpi"><span>Invoices</span><b id="kInv">37</b></div>
+<div class="card kpi"><span>Total Due</span><b>Rs 12,400</b></div>
+<div class="card kpi"><span>Low Stock</span><b>4 items</b></div></div>
+<h2>Recent Sales</h2><div class="card" id="recent"></div></section>
+
+<section id="pos" class="hide"><input placeholder="Search product or barcode…" oninput="filterP(this.value)">
+<div class="grid" id="products"></div>
+<h2>Cart</h2><div class="card"><div id="cart"><p class="mut">Cart is empty — tap a product.</p></div>
+<div class="row"><b>Total</b><b id="total">Rs 0</b></div>
+<label class="mut">Paid amount</label><input id="paid" type="number" placeholder="0">
+<div class="row"><span>Due / Change</span><b id="due">Rs 0</b></div>
+<button class="act" onclick="checkout()">Complete Sale</button><p class="mut" id="msg"></p></div></section>
+
+<section id="inv" class="hide"><h2>Products</h2><div class="card" id="stock"></div></section>
+<section id="cus" class="hide"><h2>Customers</h2><div class="card" id="customers"></div></section>
+</main></div>
+<script>
+const P=[["Cooking Oil 5L",2850,24],["Basmati Rice 10kg",4200,15],["Sugar 1kg",175,120],["Tea Pack 950g",1450,8],["Milk 1L",280,60],["Flour 10kg",1650,3],["Soap Bar",120,200],["Detergent 1kg",640,42]];
+const C=[["Ahmed Raza",5400],["Fatima Noor",0],["Bilal Hussain",7000],["Walk-in Customer",0]];
+let cart={},sales=48250,invoices=37;
+const rs=n=>"Rs "+n.toLocaleString();
+function tab(id,b){document.querySelectorAll("section").forEach(s=>s.classList.add("hide"));document.getElementById(id).classList.remove("hide");document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));b.classList.add("on")}
+function renderP(list=P){products.innerHTML=list.map(p=>`<div class="card prod" onclick="add('${p[0]}')"><b>${p[0]}</b><div class="price">${rs(p[1])}</div><div class="mut">Stock: ${p[2]}</div></div>`).join("")}
+function filterP(q){renderP(P.filter(p=>p[0].toLowerCase().includes(q.toLowerCase())))}
+function add(n){cart[n]=(cart[n]||0)+1;renderCart()}
+function ch(n,d){cart[n]+=d;if(cart[n]<=0)delete cart[n];renderCart()}
+function total(){return Object.entries(cart).reduce((s,[n,q])=>s+P.find(p=>p[0]===n)[1]*q,0)}
+function renderCart(){const e=Object.entries(cart);cartEl=e.length?e.map(([n,q])=>`<div class="row"><span>${n}</span><span class="qty"><button onclick="ch('${n}',-1)">−</button> ${q} <button onclick="ch('${n}',1)">+</button></span><b>${rs(P.find(p=>p[0]===n)[1]*q)}</b></div>`).join(""):'<p class="mut">Cart is empty — tap a product.</p>';
+document.getElementById("cart").innerHTML=cartEl;document.getElementById("total").textContent=rs(total());upd()}
+function upd(){const d=total()-(+paid.value||0);due.textContent=d>0?rs(d)+" due":rs(-d)+" change"}
+paid.oninput=upd;
+function checkout(){if(!total()){msg.textContent="Add a product first.";return}
+sales+=total();invoices++;kSales.textContent=rs(sales);kInv.textContent=invoices;
+recent.insertAdjacentHTML("afterbegin",`<div class="row"><span>INV-${String(invoices).padStart(6,"0")}</span><b>${rs(total())}</b></div>`);
+msg.textContent="✅ Sale completed — INV-"+String(invoices).padStart(6,"0");cart={};paid.value="";renderCart()}
+recent.innerHTML=[["INV-000037",3250],["INV-000036",1180],["INV-000035",7640]].map(s=>`<div class="row"><span>${s[0]}</span><b>${rs(s[1])}</b></div>`).join("");
+stock.innerHTML=P.map(p=>`<div class="row"><span>${p[0]}<br><span class="mut">${rs(p[1])}</span></span><b style="color:${p[2]<10?"#dc2626":"#15803d"}">${p[2]} in stock</b></div>`).join("");
+customers.innerHTML=C.map(c=>`<div class="row"><span>${c[0]}</span><b style="color:${c[1]?"#dc2626":"#15803d"}">${c[1]?rs(c[1])+" due":"Clear"}</b></div>`).join("");
+renderP();
+</script></body></html>

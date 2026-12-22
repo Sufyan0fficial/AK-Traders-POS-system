@@ -11,8 +11,9 @@ import { validate } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/auth.js";
 import { requireTenant } from "../middleware/tenant.js";
 import { requirePermission } from "../middleware/rbac.js";
-import { conflict, notFound } from "../utils/errors.js";
+import { badRequest, conflict, notFound } from "../utils/errors.js";
 import { pageParams, paginate } from "../utils/pagination.js";
+import { StockTransfer } from "../models/StockTransfer.js";
 
 const oid = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
 const adjustmentSchema = z.object({
@@ -90,5 +91,91 @@ router.post("/adjustments", requirePermission("inventory.adjust"), validate(adju
     });
     res.status(201).json({ data: level });
   }));
+
+const transferSchema = z.object({
+  fromLocationType: z.enum(["store", "warehouse"]),
+  fromLocationId: oid,
+  toLocationType: z.enum(["store", "warehouse"]),
+  toLocationId: oid,
+  items: z.array(z.object({ productId: oid, qty: z.number().positive() })).min(1),
+  note: z.string().optional().default(""),
+});
+
+// Stock transfer between stores/warehouses: transferOut + transferIn
+// movements, compensating rollback if any line fails (e.g. low stock).
+router.post("/transfers", requirePermission("inventory.adjust"), validate(transferSchema),
+  asyncHandler(async (req, res) => {
+    const { fromLocationType, fromLocationId, toLocationType, toLocationId, items, note } = req.body;
+    if (fromLocationId === toLocationId) throw badRequest("Source and destination must differ");
+    await assertLocation(req.businessId, fromLocationType, fromLocationId);
+    await assertLocation(req.businessId, toLocationType, toLocationId);
+
+    const products = await Product.find({
+      _id: { $in: items.map((i) => i.productId) }, businessId: req.businessId,
+    });
+    const byId = new Map(products.map((p) => [p._id.toString(), p]));
+    const lines = items.map((i) => {
+      const product = byId.get(i.productId);
+      if (!product) throw notFound(`Product ${i.productId} not found in this business`);
+      return { productId: product._id, name: product.name, qty: i.qty, _trackStock: product.trackStock };
+    });
+
+    const moved = [];
+    try {
+      for (const line of lines) {
+        if (!line._trackStock) continue;
+        await applyStockChange({
+          businessId: req.businessId, productId: line.productId,
+          locationType: fromLocationType, locationId: fromLocationId,
+          delta: -line.qty, type: "transferOut", refType: "transfer", userId: req.user._id,
+        });
+        moved.push(line);
+        await applyStockChange({
+          businessId: req.businessId, productId: line.productId,
+          locationType: toLocationType, locationId: toLocationId,
+          delta: line.qty, type: "transferIn", refType: "transfer", userId: req.user._id,
+        });
+      }
+    } catch (e) {
+      for (const line of moved) {
+        await applyStockChange({
+          businessId: req.businessId, productId: line.productId,
+          locationType: toLocationType, locationId: toLocationId,
+          delta: -line.qty, type: "adjustment", reason: "rollback: transfer aborted", userId: req.user._id,
+        }).catch(() => {});
+        await applyStockChange({
+          businessId: req.businessId, productId: line.productId,
+          locationType: fromLocationType, locationId: fromLocationId,
+          delta: line.qty, type: "adjustment", reason: "rollback: transfer aborted", userId: req.user._id,
+        }).catch(() => {});
+      }
+      throw e;
+    }
+
+    const transfer = await StockTransfer.create({
+      businessId: req.businessId, fromLocationType, fromLocationId,
+      toLocationType, toLocationId,
+      items: lines.map(({ _trackStock, ...rest }) => rest),
+      note, createdBy: req.user._id,
+    });
+    res.status(201).json({ data: transfer });
+  }));
+
+router.get("/transfers", requirePermission("inventory.view"), asyncHandler(async (req, res) => {
+  const { page, limit, skip } = pageParams(req);
+  const filter = { businessId: req.businessId };
+  res.json(await paginate(
+    StockTransfer.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    StockTransfer.countDocuments(filter),
+    { page, limit }
+  ));
+}));
+
+router.get("/transfers/:id", requirePermission("inventory.view"), asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) throw notFound("Transfer not found");
+  const transfer = await StockTransfer.findOne({ _id: req.params.id, businessId: req.businessId });
+  if (!transfer) throw notFound("Transfer not found");
+  res.json({ data: transfer });
+}));
 
 export default router;

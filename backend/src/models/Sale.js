@@ -23,6 +23,7 @@ const schema = new mongoose.Schema({
   total: { type: Number, required: true, validate: Number.isInteger },
   paid: { type: Number, default: 0, validate: Number.isInteger },
   due: { type: Number, default: 0, validate: Number.isInteger },
+  returnedTotal: { type: Number, default: 0, validate: Number.isInteger },
   paymentMethod: { type: String, default: "cash" },
   status: { type: String, enum: ["completed", "partial", "due", "returned", "cancelled"], default: "completed" },
   cashierId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
