@@ -1,4 +1,4 @@
-const base="http://localhost:3210/api/v1";
+const base="https://ak-traders-pos-system.onrender.com/api/v1";
 const j=async(m,p,b,t,h={})=>{const r=await fetch(base+p,{method:m,headers:{"content-type":"application/json",...(t?{authorization:"Bearer "+t}:{}),...h},body:b?JSON.stringify(b):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(m+" "+p+" "+r.status+" "+JSON.stringify(d));return d.data??d};
 let auth;
 try{auth=await j("POST","/auth/register",{name:"Demo Owner",email:"demo@aktraders.pk",password:"demo12345"})}catch{auth=await j("POST","/auth/login",{email:"demo@aktraders.pk",password:"demo12345"})}

@@ -78,3 +78,9 @@ flutter run -d web-server --dart-define=API_BASE_URL=http://localhost:3000/api/v
 2. Run backend + app together; deploy to a free host; send user the browser link.
 3. User reviews in browser; changes on user command.
 4. Later (on instruction): device plugins (camera scan/print/push), payment gateway, LLM key for AI, Play Store release.
+
+## 12. Deployment (2026-12-22)
+- Flutter installed on developer side; `flutter analyze` 0 errors; `flutter build web --release` succeeded.
+- Compiled web build bundled into `backend/public/`; backend serves app + API same-origin.
+- Free deployment live: **https://ak-traders-pos-system.onrender.com** (Render free web service, Oregon; MongoDB Atlas free M0 cluster, database `ak_traders_pos`). Health verified `{"ok":true}`; demo business/products/customers seeded. Demo login: demo@aktraders.pk / demo12345.
+- Free-tier note: Render instance sleeps when idle; first load can take ~50s.
