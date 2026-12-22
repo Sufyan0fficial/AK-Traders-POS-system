@@ -113,6 +113,12 @@ class CatalogService {
 
   Future<void> deleteProduct(String id) => _api.delete("/products/$id");
 
+  /// Exact barcode lookup (manual entry / hardware scanner wedge).
+  /// Camera scanning needs a device plugin and is not faked here.
+  Future<Product> productByBarcode(String barcode) async =>
+      Product.fromJson(asMap(
+          await _api.get("/products/barcode/${Uri.encodeComponent(barcode)}")));
+
   Future<List<Category>> categories() async {
     final data = await _api.get("/categories", query: {"limit": "200"});
     return asMapList(data).map(Category.fromJson).toList();
@@ -168,6 +174,15 @@ class SalesService {
 
   Future<DashboardStats> dashboard() async => DashboardStats.fromJson(
       asMap(await _api.get("/reports/dashboard")));
+
+  /// Formatted invoice payload for a sale.
+  Future<SaleInvoice> invoice(String saleId) async => SaleInvoice.fromJson(
+      asMap(await _api.get("/sales/$saleId/invoice")));
+
+  /// Plain-text receipt (thermal-printer style) for a sale.
+  /// Backend serves text/plain, so this bypasses JSON unwrapping.
+  Future<String> receiptText(String saleId) =>
+      _api.getText("/sales/$saleId/receipt");
 }
 
 class CustomerService {
@@ -702,4 +717,69 @@ class SettingsService {
   Future<BusinessSettings> updateSettings(BusinessSettings s) async =>
       BusinessSettings.fromJson(
           asMap(await _api.patch("/settings", body: s.toPayload())));
+}
+
+class OnlineStoreService {
+  OnlineStoreService(this._api);
+  final ApiClient _api;
+
+  /// Settings live at /online-store/settings (fallback /online-store
+  /// while the backend contract settles). The path that answered is
+  /// remembered so saves go to the same place.
+  String _settingsPath = "/online-store";
+
+  Future<OnlineStoreSettings> settings() async {
+    try {
+      final data = await _api.get(_settingsPath);
+      return OnlineStoreSettings.fromJson(asMap(data));
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      _settingsPath = "/online-store/settings";
+      final data = await _api.get(_settingsPath);
+      return OnlineStoreSettings.fromJson(asMap(data));
+    }
+  }
+
+  Future<OnlineStoreSettings> updateSettings(
+      OnlineStoreSettings settings) async {
+    try {
+      final data =
+          await _api.patch(_settingsPath, body: settings.toPayload());
+      return OnlineStoreSettings.fromJson(asMap(data));
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      _settingsPath =
+          _settingsPath == "/online-store/settings" ? "/online-store" : "/online-store/settings";
+      final data =
+          await _api.patch(_settingsPath, body: settings.toPayload());
+      return OnlineStoreSettings.fromJson(asMap(data));
+    }
+  }
+
+  Future<List<OnlineOrder>> orders() async {
+    final data = await _api.get("/online-orders", query: {"limit": "100"});
+    return asMapList(data).map(OnlineOrder.fromJson).toList();
+  }
+
+  /// Confirm a pending online order (backend converts it to a Sale,
+  /// stock decremented, amount due as cash-on-delivery).
+  Future<void> confirmOrder(String orderId) =>
+      setOrderStatus(orderId, "confirmed");
+
+  /// Move an order to a new status. Backend enforces transitions:
+  /// pending -> confirmed/cancelled -> shipped -> delivered.
+  Future<void> setOrderStatus(String orderId, String status) =>
+      _api.patch("/online-orders/$orderId", body: {"status": status});
+}
+
+class AiService {
+  AiService(this._api);
+  final ApiClient _api;
+
+  /// Ask the backend AI assistant a question about this business.
+  Future<AiAnswer> query(String question) async {
+    final data = await _api.post("/ai/query", body: {"question": question});
+    if (data is String) return AiAnswer(data);
+    return AiAnswer.fromJson(asMap(data));
+  }
 }

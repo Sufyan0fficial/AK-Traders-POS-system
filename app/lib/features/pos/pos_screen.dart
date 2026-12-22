@@ -20,7 +20,9 @@ class PosScreen extends StatefulWidget {
 class _PosScreenState extends State<PosScreen> {
   List<Product> _products = [];
   final Map<String, CartItem> _cart = {}; // productId -> item
+  final _barcode = TextEditingController();
   bool _loading = true;
+  bool _barcodeBusy = false;
   String? _error;
   String _query = "";
 
@@ -28,6 +30,12 @@ class _PosScreenState extends State<PosScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _barcode.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -78,6 +86,59 @@ class _PosScreenState extends State<PosScreen> {
     });
   }
 
+  /// Manual barcode entry: type/paste a barcode (or use a hardware
+  /// scanner, which types like a keyboard) and the product is added
+  /// straight to the cart. Camera scanning needs a device plugin
+  /// (e.g. mobile_scanner) tested on a real device — not faked here.
+  Future<void> _addByBarcode() async {
+    final code = _barcode.text.trim();
+    if (code.isEmpty || _barcodeBusy) return;
+    setState(() => _barcodeBusy = true);
+    try {
+      final product =
+          await context.read<AppState>().catalog.productByBarcode(code);
+      if (!mounted) return;
+      _addToCart(product);
+      _barcode.clear();
+      showSuccess(context, "Added ${product.name} to cart.");
+    } on ApiException catch (e) {
+      if (mounted) {
+        showError(
+            context,
+            e.statusCode == 404
+                ? "No product with barcode $code."
+                : e.message);
+      }
+    } catch (e) {
+      if (mounted) showError(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _barcodeBusy = false);
+    }
+  }
+
+  void _cameraScanNote() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Camera scanning needs a device build"),
+        content: const Text(
+          "Scanning barcodes with the phone camera needs a device "
+          "plugin (e.g. mobile_scanner) added and tested on a real "
+          "Android device. It is not faked here.\n\n"
+          "For now, type the barcode in the barcode field, or use a "
+          "hardware barcode scanner — it types into that field like a "
+          "keyboard.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text("OK"),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openCheckout() async {
     if (_cart.isEmpty) return;
     final currency = context.read<AppState>().currency;
@@ -105,13 +166,51 @@ class _PosScreenState extends State<PosScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(AppSpacing.screenPadding),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding,
+                AppSpacing.screenPadding, AppSpacing.screenPadding, 0),
             child: SearchField(
               hint: "Search products by name or barcode…",
               onChanged: (v) {
                 _query = v.trim();
                 _load();
               },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.screenPadding),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _barcode,
+                    keyboardType: TextInputType.text,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _addByBarcode(),
+                    decoration: const InputDecoration(
+                      hintText: "Enter barcode, then Add…",
+                      prefixIcon: Icon(Icons.qr_code_2_outlined, size: 20),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton(
+                  onPressed: _barcodeBusy ? null : _addByBarcode,
+                  child: _barcodeBusy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text("Add"),
+                ),
+                IconButton(
+                  tooltip: "Camera scanning (needs device plugin)",
+                  onPressed: _cameraScanNote,
+                  icon: const Icon(Icons.photo_camera_outlined),
+                ),
+              ],
             ),
           ),
           Expanded(child: _buildGrid(currency)),

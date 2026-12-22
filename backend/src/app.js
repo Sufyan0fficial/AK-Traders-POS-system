@@ -24,6 +24,9 @@ import { assetsRouter } from "./modules/assets.routes.js";
 import { warrantiesRouter, warrantyClaimsRouter } from "./modules/warranty.routes.js";
 import { bomsRouter, productionRouter } from "./modules/production.routes.js";
 import { notificationsRouter, settingsRouter } from "./modules/notifications.routes.js";
+import { onlineStoreRouter, onlineOrdersRouter, publicStoreRouter } from "./modules/online-store.routes.js";
+import aiRoutes from "./modules/ai.routes.js";
+import printingRoutes from "./modules/printing.routes.js";
 
 export function createApp() {
   const app = express();
@@ -67,6 +70,11 @@ export function createApp() {
   api.use("/production-orders", productionRouter);
   api.use("/notifications", notificationsRouter);
   api.use("/settings", settingsRouter);
+  api.use("/online-store", onlineStoreRouter);
+  api.use("/online-orders", onlineOrdersRouter);
+  api.use("/ai", aiRoutes);
+  api.use("/sales", printingRoutes); // /sales/:id/invoice, /sales/:id/receipt
+  api.use("/public", publicStoreRouter); // no auth: storefront catalog + orders
   api.use("/", returnsRoutes); // /sales/:id/returns, /sale-returns
   app.use("/api/v1", api);
 

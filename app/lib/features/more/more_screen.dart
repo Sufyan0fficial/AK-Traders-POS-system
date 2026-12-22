@@ -7,24 +7,26 @@ import "../../core/theme/app_theme.dart";
 import "../../core/utils/money.dart";
 import "../../shared/widgets/widgets.dart";
 import "../accounting/accounting_screen.dart";
+import "../ai/ai_assistant_screen.dart";
 import "../assets/assets_screen.dart";
 import "../customers/customers_screen.dart";
 import "../hrm/hrm_screen.dart";
 import "../inventory/transfer_screen.dart";
 import "../loans/loans_screen.dart";
 import "../notifications/notifications_screen.dart";
+import "../online_store/online_store_screen.dart";
 import "../production/production_screen.dart";
 import "../purchases/purchases_screen.dart";
 import "../quotations/quotations_screen.dart";
 import "../reports/reports_screen.dart";
-import "../sales/sale_return_screen.dart";
+import "../sales/invoice_screen.dart";
 import "../settings/business_settings_screen.dart";
 import "../suppliers/suppliers_screen.dart";
 import "../warranty/warranty_screen.dart";
 
 /// More tab: account/business settings + entry points to modules.
-/// Modules not yet built are listed honestly as "Coming soon" — they are
-/// planned (docs/FEATURE_INVENTORY.md), not implemented.
+/// Only device-plugin features (camera scan, thermal print) remain
+/// labelled as needing a device build — nothing is faked.
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
 
@@ -128,7 +130,7 @@ class _MoreScreenState extends State<MoreScreen> {
         AppListRow(
           icon: Icons.receipt_long_outlined,
           title: "Sales history",
-          subtitle: "Recent invoices — tap one to record a return",
+          subtitle: "Recent invoices — tap one to view the invoice",
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const SalesHistoryScreen()),
           ),
@@ -238,14 +240,48 @@ class _MoreScreenState extends State<MoreScreen> {
                 builder: (_) => const BusinessSettingsScreen()),
           ),
         ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.storefront_outlined,
+          title: "Online store",
+          subtitle: "Storefront settings and online orders",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const OnlineStoreScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.smart_toy_outlined,
+          title: "AI assistant",
+          subtitle: "Ask about sales, stock and dues",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AiAssistantScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.print_outlined,
+          title: "Invoices & receipts",
+          subtitle: "View invoice / receipt text for any sale",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SalesHistoryScreen()),
+          ),
+        ),
         const SizedBox(height: AppSpacing.lg),
-        const Text("Coming soon",
+        const Text("Needs a device build",
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         const SizedBox(height: AppSpacing.sm),
         ...const [
-          (Icons.storefront_outlined, "Online store"),
-          (Icons.smart_toy_outlined, "AI assistant"),
-          (Icons.print_outlined, "Printing & PDF invoices"),
+          (
+            Icons.photo_camera_outlined,
+            "Camera barcode scanning",
+            "Manual barcode entry works in POS today"
+          ),
+          (
+            Icons.print_outlined,
+            "Thermal printing & PDF share",
+            "Invoice/receipt view + copy text works today"
+          ),
         ].map(
           (item) => Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -254,8 +290,10 @@ class _MoreScreenState extends State<MoreScreen> {
                 enabled: false,
                 leading: Icon(item.$1),
                 title: Text(item.$2),
+                subtitle: Text(item.$3),
                 trailing: const Chip(
-                  label: Text("Planned", style: TextStyle(fontSize: 11)),
+                  label:
+                      Text("Device plugin", style: TextStyle(fontSize: 11)),
                   visualDensity: VisualDensity.compact,
                 ),
               ),
@@ -374,13 +412,12 @@ class _SalesHistoryScreenState extends State<SalesHistoryScreen> {
                             trailing:
                                 Money.format(s.total, currency: currency),
                             onTap: () async {
-                              final changed =
-                                  await Navigator.of(context).push<bool>(
+                              await Navigator.of(context).push(
                                 MaterialPageRoute(
                                     builder: (_) =>
-                                        SaleReturnScreen(sale: s)),
+                                        InvoiceScreen(sale: s)),
                               );
-                              if (changed == true) _load();
+                              _load();
                             },
                           );
                         },

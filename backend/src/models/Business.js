@@ -14,5 +14,17 @@ const schema = new mongoose.Schema({
   invoiceSeq: { type: Number, default: 0 }, // per-business invoice counter
   purchaseSeq: { type: Number, default: 0 },
   quotationSeq: { type: Number, default: 0 },
+  onlineOrderSeq: { type: Number, default: 0 },
+  // Public online storefront. slug is globally unique when set.
+  onlineStore: {
+    enabled: { type: Boolean, default: false },
+    slug: { type: String, default: "", lowercase: true, trim: true },
+    name: { type: String, default: "" },
+    description: { type: String, default: "" },
+  },
 }, { timestamps: true });
+schema.index(
+  { "onlineStore.slug": 1 },
+  { unique: true, partialFilterExpression: { "onlineStore.slug": { $gt: "" } } }
+);
 export const Business = mongoose.model("Business", schema);

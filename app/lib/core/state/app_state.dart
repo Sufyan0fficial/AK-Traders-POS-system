@@ -27,7 +27,9 @@ class AppState extends ChangeNotifier {
         warranties = WarrantyService(api),
         production = ProductionService(api),
         notifications = NotificationsService(api),
-        settings = SettingsService(api);
+        settings = SettingsService(api),
+        onlineStore = OnlineStoreService(api),
+        ai = AiService(api);
 
   final ApiClient api;
   final AuthService auth;
@@ -48,6 +50,8 @@ class AppState extends ChangeNotifier {
   final ProductionService production;
   final NotificationsService notifications;
   final SettingsService settings;
+  final OnlineStoreService onlineStore;
+  final AiService ai;
 
   AppPhase phase = AppPhase.loading;
   User? user;

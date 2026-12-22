@@ -46,3 +46,10 @@
 - Tests: new `tests/phase4.test.js` (11 tests) incl. tenant isolation spot-checks; `npm test` → **45/45 passing** (34 existing + 11 new).
 - Not built: online store, AI assistant, printing/PDF, push notifications, loan interest accrual, PDF payslips. Flutter UI for Phase 4 pending.
 - Flutter Phase 4 screens (source, uncompiled): HRM (employees/attendance/leaves/payroll), loans & investors, assets, warranty + claims, production (BOMs + orders), notifications with More-tab unread badge, business settings. More tab Planned list reduced to online store, AI assistant, printing/PDF.
+- Flutter final-phase screens (source, uncompiled): online store settings + orders (confirm/status), AI assistant chat with quick questions, invoice view + receipt text (copy works; share/print/PDF labelled as needing device plugins), POS manual barcode entry (camera scanning labelled as needing a device plugin, not faked). More tab has no Planned modules left.
+
+## 2026-12-22 — Backend final phase (online store, AI assistant, printing data)
+- Online store settings + public storefront catalog/orders (no auth, no cost-price leak, disabled store 404), merchant order management with confirm→COD sale conversion and stock decrement.
+- Rule-based AI assistant `POST /ai/query` (today's sales, low stock, total due, top products, profit this month, stock of product); LLM provider env plug-in point, not wired.
+- Invoice payload `GET /sales/:id/invoice` + thermal receipt text `GET /sales/:id/receipt` (32/48 char). No server PDF binary.
+- Tests: `tests/final-phase.test.js` (11 tests); `npm test` → **56/56 passing**.

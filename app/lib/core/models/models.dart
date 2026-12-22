@@ -1002,3 +1002,202 @@ class BusinessSettings {
         },
       };
 }
+
+/// Online storefront settings for the current business.
+class OnlineStoreSettings {
+  final bool enabled;
+  final String slug;
+  final String name;
+  final String description;
+
+  const OnlineStoreSettings({
+    this.enabled = false,
+    this.slug = "",
+    this.name = "",
+    this.description = "",
+  });
+
+  factory OnlineStoreSettings.fromJson(Map<String, dynamic> j) {
+    // May be flat or nested under "onlineStore"/"store"/"settings".
+    final nested = j["onlineStore"] is Map
+        ? asItemMap(j["onlineStore"])
+        : j["store"] is Map
+            ? asItemMap(j["store"])
+            : j["settings"] is Map
+                ? asItemMap(j["settings"])
+                : j;
+    return OnlineStoreSettings(
+      enabled: _b(nested["enabled"] ?? nested["isEnabled"] ?? j["enabled"]),
+      slug: _s(nested["slug"] ?? j["slug"]),
+      name: _s(nested["name"] ?? nested["storeName"] ?? j["name"]),
+      description:
+          _s(nested["description"] ?? nested["about"] ?? j["description"]),
+    );
+  }
+
+  Map<String, dynamic> toPayload() => {
+        "enabled": enabled,
+        "slug": slug,
+        "name": name,
+        "description": description,
+      };
+}
+
+/// An order placed through the online storefront.
+class OnlineOrder {
+  final String id;
+  final String orderNo;
+  final String customerName;
+  final String customerPhone;
+  final String address;
+  final String status; // pending/confirmed/shipped/delivered/cancelled
+  final int total; // minor units
+  final String createdAt;
+  final List<DocumentItem> items;
+
+  const OnlineOrder({
+    required this.id,
+    this.orderNo = "",
+    this.customerName = "",
+    this.customerPhone = "",
+    this.address = "",
+    this.status = "pending",
+    this.total = 0,
+    this.createdAt = "",
+    this.items = const [],
+  });
+
+  factory OnlineOrder.fromJson(Map<String, dynamic> j) => OnlineOrder(
+        id: _s(j["id"] ?? j["_id"]),
+        orderNo: _s(j["orderNo"] ?? j["orderNumber"] ?? j["invoiceNo"]),
+        customerName: _s(j["customerName"] ??
+            (j["customer"] is Map ? (j["customer"] as Map)["name"] : "") ??
+            j["name"]),
+        customerPhone: _s(j["customerPhone"] ??
+            (j["customer"] is Map ? (j["customer"] as Map)["phone"] : "") ??
+            j["phone"]),
+        address: _s(j["customerAddress"] ?? j["address"] ?? j["deliveryAddress"]),
+        status: _s(j["status"]).isEmpty ? "pending" : _s(j["status"]),
+        total: _i(j["total"] ?? j["totalAmount"] ?? j["amount"]),
+        createdAt: _s(j["createdAt"] ?? j["date"]),
+        items: j["items"] is List
+            ? (j["items"] as List)
+                .map((e) => DocumentItem.fromJson(asItemMap(e)))
+                .toList()
+            : const [],
+      );
+
+  OnlineOrder copyWith({String? status}) => OnlineOrder(
+        id: id,
+        orderNo: orderNo,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        address: address,
+        status: status ?? this.status,
+        total: total,
+        createdAt: createdAt,
+        items: items,
+      );
+}
+
+/// Answer from POST /ai/query.
+class AiAnswer {
+  final String answer;
+
+  const AiAnswer(this.answer);
+
+  factory AiAnswer.fromJson(Map<String, dynamic> j) {
+    final text = _s(j["answer"] ??
+        j["message"] ??
+        j["text"] ??
+        j["response"] ??
+        j["result"]);
+    return AiAnswer(
+        text.isEmpty ? "I could not find an answer for that." : text);
+  }
+}
+
+/// Formatted invoice payload from GET /sales/:id/invoice.
+/// Money in minor units. Fields the backend omits stay at defaults and
+/// the screen falls back to the sale record it already has.
+class SaleInvoice {
+  final String businessName;
+  final String businessPhone;
+  final String businessAddress;
+  final String invoiceNo;
+  final String date;
+  final String customerName;
+  final String customerPhone;
+  final String currency;
+  final List<DocumentItem> items;
+  final int subtotal;
+  final int discount;
+  final int tax;
+  final int total;
+  final int paid;
+  final int due;
+  final String paymentMethod;
+  final String footerNote;
+
+  const SaleInvoice({
+    this.businessName = "",
+    this.businessPhone = "",
+    this.businessAddress = "",
+    this.invoiceNo = "",
+    this.date = "",
+    this.customerName = "",
+    this.customerPhone = "",
+    this.currency = "",
+    this.items = const [],
+    this.subtotal = 0,
+    this.discount = 0,
+    this.tax = 0,
+    this.total = 0,
+    this.paid = 0,
+    this.due = 0,
+    this.paymentMethod = "",
+    this.footerNote = "",
+  });
+
+  factory SaleInvoice.fromJson(Map<String, dynamic> j) {
+    // Payload may nest business/customer/sale objects or be flat.
+    final business =
+        j["business"] is Map ? asItemMap(j["business"]) : const {};
+    final customer =
+        j["customer"] is Map ? asItemMap(j["customer"]) : const {};
+    final sale = j["sale"] is Map
+        ? asItemMap(j["sale"])
+        : j["invoice"] is Map
+            ? asItemMap(j["invoice"])
+            : j;
+    final totals = j["totals"] is Map ? asItemMap(j["totals"]) : sale;
+    final template = j["template"] is Map ? asItemMap(j["template"]) : const {};
+    final rawItems = sale["items"] ?? j["items"];
+    return SaleInvoice(
+      businessName:
+          _s(business["name"] ?? j["businessName"] ?? sale["businessName"]),
+      businessPhone: _s(business["phone"] ?? j["businessPhone"]),
+      businessAddress: _s(business["address"] ?? j["businessAddress"]),
+      invoiceNo: _s(sale["invoiceNo"] ?? j["invoiceNo"]),
+      date: _s(sale["createdAt"] ?? sale["date"] ?? j["date"]),
+      customerName: _s(customer["name"] ??
+          sale["customerName"] ??
+          j["customerName"]),
+      customerPhone: _s(customer["phone"] ?? j["customerPhone"]),
+      currency: _s(business["currency"] ?? j["currency"] ?? sale["currency"]),
+      items: rawItems is List
+          ? rawItems
+              .map((e) => DocumentItem.fromJson(asItemMap(e)))
+              .toList()
+          : const [],
+      subtotal: _i(totals["subtotal"] ?? sale["subtotal"] ?? j["subtotal"]),
+      discount: _i(totals["discount"] ?? sale["discount"] ?? j["discount"]),
+      tax: _i(totals["tax"] ?? sale["tax"] ?? j["tax"]),
+      total: _i(totals["total"] ?? sale["total"] ?? j["total"]),
+      paid: _i(totals["paid"] ?? sale["paid"] ?? j["paid"]),
+      due: _i(totals["due"] ?? sale["due"] ?? j["due"]),
+      paymentMethod: _s(sale["paymentMethod"] ?? j["paymentMethod"]),
+      footerNote: _s(template["footer"] ?? j["footerNote"] ?? j["footer"] ?? j["note"]),
+    );
+  }
+}

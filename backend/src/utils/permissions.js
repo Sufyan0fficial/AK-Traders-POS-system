@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   "accounting.manage", "hrm.manage", "reports.view",
   "assets.manage", "warranty.view", "warranty.manage",
   "production.view", "production.manage", "notifications.view",
+  "onlineStore.manage", "onlineOrders.view", "onlineOrders.manage", "ai.query",
 ];
 
 export const ROLES = ["owner", "admin", "cashier", "staff"];
@@ -24,7 +25,7 @@ export const ROLE_PERMISSIONS = {
     "products.view", "inventory.view",
     "sales.create", "sales.view", "payments.create",
     "customers.view", "customers.manage",
-    "warranty.view", "notifications.view",
+    "warranty.view", "notifications.view", "onlineOrders.view", "ai.query",
   ],
   staff: [
     "products.view", "inventory.view", "inventory.adjust",

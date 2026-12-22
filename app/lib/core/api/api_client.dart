@@ -115,6 +115,28 @@ class ApiClient {
           headers: _headers(businessScoped: businessScoped),
           body: jsonEncode(body ?? {})));
 
+  /// GET a plain-text response (e.g. thermal receipt). Returns the
+  /// raw body on success; throws [ApiException] otherwise.
+  Future<String> getText(String path,
+      {Map<String, String>? query, bool businessScoped = true}) async {
+    http.Response res;
+    try {
+      res = await _client
+          .get(_uri(path, query),
+              headers: _headers(businessScoped: businessScoped))
+          .timeout(AppConfig.requestTimeout);
+    } on TimeoutException {
+      throw const ApiException(
+          "Request timed out. Check your connection and try again.");
+    } catch (_) {
+      throw const ApiException(
+          "Cannot reach the server. Check your connection and the API URL.");
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300) return res.body;
+    throw ApiException("Something went wrong (${res.statusCode}).",
+        statusCode: res.statusCode);
+  }
+
   Future<dynamic> delete(String path, {bool businessScoped = true}) =>
       _send(() => _client.delete(_uri(path),
           headers: _headers(businessScoped: businessScoped)));
