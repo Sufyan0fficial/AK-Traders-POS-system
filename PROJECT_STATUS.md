@@ -8,12 +8,11 @@
 - Documentation set authored (13 docs + this file): overview, requirements, preliminary feature inventory (31 modules), APK analysis (blocked on files), UI/UX + design system, system architecture, database schema design, API design, auth/RBAC, security, roadmap, testing strategy, changelog.
 
 ## Pending
-- Reference APK analysis (needs APK files placed in `reference/apk/`).
-- Phase 1 foundation: Flutter + Node scaffolding, auth, businesses/memberships/RBAC, design system, Docker, CI/tests.
-- All feature modules (see FEATURE_INVENTORY.md) — planned only.
+- First end-to-end run on the user's machine: backend against a real MongoDB + Flutter app compile/run (app source is uncompiled — see Flutter App section below).
+- Phase 3+ modules (purchases, transfers, quotations, accounting, reports suite, HRM, etc.) — planned only, see FEATURE_INVENTORY.md and the Backend section's not-built list.
 
 ## Blocked
-- APK feature-evidence table: blocked until reference APK is provided. UX workflow details remain provisional until then.
+- Nothing blocked. Reference APK analysis was dropped 2026-12-22: the user confirmed he has no reference APK or screens and directed development from the spec alone, so UX workflows are our own design, not verified against a reference.
 
 ## Current Architecture
 Flutter (Android-first) → REST API (Node/Express, JWT, RBAC) → MongoDB (Mongoose). Multi-tenant: User ↔ BusinessMembership ↔ Business; every business record scoped by `businessId`; stores/warehouses per business. No Firebase, no subscription/premium locks.
@@ -22,16 +21,16 @@ Flutter (Android-first) → REST API (Node/Express, JWT, RBAC) → MongoDB (Mong
 - `docs/PROJECT_OVERVIEW.md`, `docs/REQUIREMENTS.md`, `docs/FEATURE_INVENTORY.md`, `docs/APK_ANALYSIS.md`, `docs/UI_UX_SPECIFICATION.md`, `docs/SYSTEM_ARCHITECTURE.md`, `docs/DATABASE_SCHEMA.md`, `docs/API_DOCUMENTATION.md`, `docs/AUTHENTICATION_AND_RBAC.md`, `docs/SECURITY.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/TESTING_STRATEGY.md`, `docs/CHANGELOG.md`, `PROJECT_STATUS.md`
 
 ## Dependencies Added
-None.
+Backend and Flutter dependencies are listed in the Backend and Flutter App sections below.
 
 ## Tests Executed
-None (no code yet). Documentation files verified present on disk.
+Backend: `npm test` → 16/16 passing (details below). Flutter app: none — no Dart toolchain in this environment; brace-balance check only.
 
 ## Known Issues
-- Reference workflows unverified (no APK). Offline-mode requirement undecided (assumed out of Phase 1).
+- Flutter app uncompiled until first run on the user's machine. Offline-mode requirement undecided (assumed out of Phase 1). See Backend section for backend limitations.
 
 ## Next Recommended Task
-Provide the reference APK (or screenshots/screen recordings) for analysis; then approve Phase 1 scaffolding.
+Run backend against a real MongoDB (local/Atlas) + Flutter app end-to-end on the user's machine and report errors; then Phase 3 modules (purchases, transfers, quotations, accounting, reports suite) on the user's go-ahead. Code is pushed to https://github.com/Sufyan0fficial/AK-Traders-POS-system (main).
 
 ## Flutter App (2026-12-22)
 - Source written by hand at `app/` — **not compiled**: Flutter/Dart is not installed in this environment. First build/test happens on the user's machine (see `app/README.md`; run `flutter create --platforms=android .` inside `app/` to regenerate missing platform files such as launcher icons/Gradle wrapper, then `flutter pub get`).
