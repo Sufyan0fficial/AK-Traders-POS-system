@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** All modules built, compiled for web, deployed live (Render free + MongoDB Atlas free): https://ak-traders-pos-system.onrender.com. 2026-12-22 modification round: KG/weight-based selling, checkout + session-expired bug fixes, password eye toggle, AK logo. Backend tests 62/62, flutter analyze 0 errors. Render auto-deploy is NOT connected to GitHub (public-repo connection), so new commits need a manual deploy in the Render dashboard.
+**Current phase:** All modules built, compiled for web, deployed live (Render free + MongoDB Atlas free): https://ak-traders-pos-system.onrender.com. 2026-12-22 modification round: KG/weight-based selling, checkout + session-expired bug fixes, password eye toggle, AK logo. Backend tests 62/62, flutter analyze 0 errors. Android release APK built (~50 MB, debug-signed, API base = live URL). Render auto-deploy is NOT connected to GitHub (public-repo connection), so new commits need a manual deploy in the Render dashboard.
 
 ## Completed
 - Workspace inspection (2026-12-22): no existing POS code; **reference APK not found** anywhere in `~/workspace`.

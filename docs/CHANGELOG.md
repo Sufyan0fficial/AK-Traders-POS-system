@@ -7,6 +7,7 @@
 - **Signup/login**: confirm-password match validation (already present, verified) + eye visibility toggle on all password fields.
 - **Logo**: new AK monogram (interlocked A+K, teal→blue brand gradient) in app, web favicon/PWA icons, Android launcher icons; app renamed "AK Traders POS" in manifest/labels.
 - Tests: backend 62/62 (6 new weight/checkout tests), `flutter analyze` 0 errors, web release build OK.
+- **Android APK built**: `app-release.apk` (~50 MB, package `com.multibusiness.ak_traders_pos`, minSdk 24, targetSdk 35), default API base = live Render URL; signed with debug keys (direct install OK, Play Store needs a release keystore). Android SDK pinned compileSdk/targetSdk 35 in `app/android/app/build.gradle.kts`.
 
 ## 2026-12-22 — Phase 0: Architecture & Documentation
 - Inspected workspace: no existing POS project, no reference APK found.

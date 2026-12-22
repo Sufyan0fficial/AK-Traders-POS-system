@@ -92,3 +92,7 @@ flutter run -d web-server --dart-define=API_BASE_URL=http://localhost:3000/api/v
 - **Signup/login**: confirm-password match validation (already present, verified) + eye visibility toggle on all password fields.
 - **Logo**: new AK monogram (interlocked A+K, teal→blue brand gradient) in app, web favicon/PWA icons, Android launcher icons; app renamed "AK Traders POS" in manifest/labels.
 - Tests: backend 62/62 (6 new weight/checkout tests), `flutter analyze` 0 errors, web release build OK.
+
+## 14. Android APK (2026-12-22)
+- Release APK built agent-side: `app-release.apk` (~50 MB, `com.multibusiness.ak_traders_pos`, version 0.1.0, minSdk 24 / targetSdk 35), default API base points at the live Render deployment, so it works out of the box. Signed with debug keys — fine for direct install; Play Store publication needs a proper release keystore.
+- Note: the APK contains the new KG/session/checkout fixes, but the live backend still runs the previous code until a manual deploy is done in the Render dashboard (auto-deploy is not connected). Checkout works against the old backend too (app now sends `qty`); KG product fields need the new backend.
