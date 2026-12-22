@@ -6,6 +6,7 @@ import "../../core/models/models.dart";
 import "../../core/state/app_state.dart";
 import "../../core/theme/app_theme.dart";
 import "../../core/utils/money.dart";
+import "../../core/utils/weight.dart";
 import "../../shared/widgets/widgets.dart";
 
 /// POS: product grid + search, cart, checkout (discount / tax / paid /
@@ -60,12 +61,15 @@ class _PosScreenState extends State<PosScreen> {
     }
   }
 
-  int get _cartCount =>
-      _cart.values.fold(0, (sum, item) => sum + item.quantity);
+  int get _cartCount => _cart.length;
   int get _subtotal =>
       _cart.values.fold(0, (sum, item) => sum + item.lineTotal);
 
   void _addToCart(Product p) {
+    if (p.sellByWeight) {
+      _openWeightEntry(p);
+      return;
+    }
     setState(() {
       final existing = _cart[p.id];
       if (existing != null) {
@@ -76,7 +80,32 @@ class _PosScreenState extends State<PosScreen> {
     });
   }
 
-  void _setQty(String productId, int qty) {
+  /// Weight entry for KG products: type kg or grams (or tap a chip),
+  /// amount updates live from the per-KG price.
+  Future<void> _openWeightEntry(Product p) async {
+    final currency = context.read<AppState>().currency;
+    final existing = _cart[p.id]?.quantity;
+    final kg = await showDialog<double>(
+      context: context,
+      builder: (_) => _WeightEntryDialog(
+        product: p,
+        currency: currency,
+        initialKg: existing,
+      ),
+    );
+    if (kg == null || !mounted) return;
+    setState(() {
+      if (kg <= 0) {
+        _cart.remove(p.id);
+      } else if (_cart[p.id] != null) {
+        _cart[p.id]!.quantity = kg;
+      } else {
+        _cart[p.id] = CartItem(product: p, quantity: kg);
+      }
+    });
+  }
+
+  void _setQty(String productId, double qty) {
     setState(() {
       if (qty <= 0) {
         _cart.remove(productId);
@@ -259,7 +288,7 @@ class _PosScreenState extends State<PosScreen> {
           itemCount: _products.length,
           itemBuilder: (context, i) {
             final p = _products[i];
-            final inCart = _cart[p.id]?.quantity ?? 0;
+            final inCart = _cart[p.id]?.quantity ?? 0.0;
             return Card(
               child: InkWell(
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -275,13 +304,18 @@ class _PosScreenState extends State<PosScreen> {
                               color: AppColors.primary),
                           const Spacer(),
                           if (inCart > 0)
-                            CircleAvatar(
-                              radius: 13,
-                              backgroundColor: AppColors.primary,
-                              child: Text("$inCart",
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                  Weight.qtyLabel(inCart, p.sellByWeight),
                                   style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 13,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w700)),
                             ),
                         ],
@@ -294,15 +328,23 @@ class _PosScreenState extends State<PosScreen> {
                               fontWeight: FontWeight.w600, fontSize: 15)),
                       const SizedBox(height: 2),
                       Text(
-                        Money.format(p.salePrice, currency: currency),
+                        Money.format(p.salePrice, currency: currency) +
+                            (p.sellByWeight ? " / kg" : ""),
                         style: moneyTextStyle.copyWith(
                             color: AppColors.primary,
                             fontWeight: FontWeight.w700),
                       ),
-                      if (inCart > 0)
+                      if (inCart > 0 && !p.sellByWeight)
                         QuantityStepper(
-                          quantity: inCart,
-                          onChanged: (q) => _setQty(p.id, q),
+                          quantity: inCart.round(),
+                          onChanged: (q) => _setQty(p.id, q.toDouble()),
+                        ),
+                      if (inCart > 0 && p.sellByWeight)
+                        Text(
+                          "${Weight.format(inCart)} = "
+                          "${Money.format(_cart[p.id]!.lineTotal, currency: currency)} · tap to change",
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.muted),
                         ),
                     ],
                   ),
@@ -440,7 +482,10 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
                   child: Row(
                     children: [
                       Expanded(
-                          child: Text("${i.product.name} × ${i.quantity}")),
+                          child: Text(i.product.sellByWeight
+                              ? "${i.product.name} · ${Weight.format(i.quantity)}"
+                                " @ ${Money.format(i.product.salePrice, currency: widget.currency)}/kg"
+                              : "${i.product.name} × ${Weight.qtyLabel(i.quantity, false)}")),
                       Text(
                           Money.format(i.lineTotal,
                               currency: widget.currency),
@@ -517,6 +562,149 @@ class _CheckoutSheetState extends State<_CheckoutSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+/// KG/grams entry dialog for weight-based products.
+class _WeightEntryDialog extends StatefulWidget {
+  final Product product;
+  final String currency;
+  final double? initialKg;
+
+  const _WeightEntryDialog({
+    required this.product,
+    required this.currency,
+    this.initialKg,
+  });
+
+  @override
+  State<_WeightEntryDialog> createState() => _WeightEntryDialogState();
+}
+
+class _WeightEntryDialogState extends State<_WeightEntryDialog> {
+  final _input = TextEditingController();
+  bool _grams = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final kg = widget.initialKg;
+    if (kg != null && kg > 0) {
+      if (kg < 1) {
+        _grams = true;
+        _input.text = "${(kg * 1000).round()}";
+      } else {
+        _input.text = kg.toStringAsFixed(3).replaceFirst(RegExp(r"\.?0+$"), "");
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  double? get _kg => Weight.parseToKg(_input.text, grams: _grams);
+  int get _amount =>
+      _kg == null ? 0 : (widget.product.salePrice * _kg!).round();
+
+  void _setChip(double kg) {
+    setState(() {
+      if (kg < 1) {
+        _grams = true;
+        _input.text = "${(kg * 1000).round()}";
+      } else {
+        _grams = false;
+        _input.text = kg.toStringAsFixed(3).replaceFirst(RegExp(r"\.?0+$"), "");
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    return AlertDialog(
+      title: Text(p.name),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            "${Money.format(p.salePrice, currency: widget.currency)} per kg",
+            style: const TextStyle(color: AppColors.muted),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _input,
+                  autofocus: true,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: _grams ? "Weight (grams)" : "Weight (kg)",
+                    hintText: _grams ? "e.g. 250" : "e.g. 0.5",
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text("kg")),
+                  ButtonSegment(value: true, label: Text("g")),
+                ],
+                selected: {_grams},
+                onSelectionChanged: (v) =>
+                    setState(() => _grams = v.first),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              for (final kg in [0.1, 0.25, 0.5, 1.0, 2.0, 5.0])
+                ActionChip(
+                  label: Text(Weight.format(kg)),
+                  onPressed: () => _setChip(kg),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(_kg == null ? "Amount" : "Amount · ${Weight.format(_kg!)}",
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(Money.format(_amount, currency: widget.currency),
+                  style: moneyTextStyle.copyWith(
+                      fontWeight: FontWeight.w700, fontSize: 17)),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        if (widget.initialKg != null)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(0.0),
+            child: const Text("Remove"),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text("Cancel"),
+        ),
+        FilledButton(
+          onPressed: _kg == null
+              ? null
+              : () => Navigator.of(context).pop(_kg),
+          child: const Text("Add to cart"),
+        ),
+      ],
     );
   }
 }

@@ -22,6 +22,9 @@ const createSchema = z.object({
   costPrice: money.optional().default(0),
   salePrice: money,
   taxRateBps: z.number().int().min(0).max(10000).optional().default(0),
+  sellByWeight: z.boolean().optional().default(false),
+  unitType: z.enum(["unit", "kg"]).optional(),
+  lowStockThreshold: z.number().min(0).nullable().optional(),
   trackStock: z.boolean().optional().default(true),
   imageUrl: z.string().optional().default(""),
   warrantyMonths: z.number().int().min(0).optional().default(0),
@@ -54,8 +57,11 @@ router.get("/barcode/:code", requirePermission("products.view"), asyncHandler(as
 
 router.post("/", requirePermission("products.manage"), validate(createSchema),
   asyncHandler(async (req, res) => {
+    const body = { ...req.body };
+    body.unitType = body.sellByWeight ? "kg" : (body.unitType || "unit");
+    body.sellByWeight = body.unitType === "kg";
     const product = await Product.create({
-      ...req.body, businessId: req.businessId, createdBy: req.user._id,
+      ...body, businessId: req.businessId, createdBy: req.user._id,
     });
     res.status(201).json({ data: product });
   }));
@@ -73,7 +79,12 @@ router.get("/:id", requirePermission("products.view"), asyncHandler(async (req, 
 router.patch("/:id", requirePermission("products.manage"), validate(updateSchema),
   asyncHandler(async (req, res) => {
     const doc = await findScoped(req);
-    Object.assign(doc, req.body);
+    const body = { ...req.body };
+    if (body.sellByWeight !== undefined || body.unitType !== undefined) {
+      body.unitType = body.sellByWeight ? "kg" : (body.unitType || "unit");
+      body.sellByWeight = body.unitType === "kg";
+    }
+    Object.assign(doc, body);
     await doc.save();
     res.json({ data: doc });
   }));

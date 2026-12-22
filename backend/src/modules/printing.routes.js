@@ -36,7 +36,8 @@ async function invoicePayload(businessId, saleId) {
           email: customer.email, address: customer.address }
       : { name: "Walk-in Customer", phone: "", email: "", address: "" },
     items: sale.items.map((i) => ({
-      productId: i.productId, name: i.name, qty: i.qty, price: i.price,
+      productId: i.productId, name: i.name, qty: i.qty,
+      unitType: i.unitType || "unit", price: i.price,
       discount: i.discount, taxRateBps: i.taxRateBps, tax: i.tax,
       lineTotal: i.lineTotal,
     })),
@@ -56,6 +57,10 @@ router.get("/:id/invoice", requirePermission("sales.view"),
   }));
 
 const money = (minor) => (minor / 100).toFixed(2);
+// 0.25 -> "250 g", 1.25 -> "1.250 kg"
+export const fmtWeight = (kg) => kg < 1
+  ? `${Math.round(kg * 1000)} g`
+  : `${kg.toFixed(3).replace(/\.?0+$/, "")} kg`;
 function center(text, width) {
   const t = String(text).slice(0, width);
   const pad = Math.max(0, Math.floor((width - t.length) / 2));
@@ -82,7 +87,11 @@ router.get("/:id/receipt", requirePermission("sales.view"),
     ];
     for (const i of p.items) {
       out.push(String(i.name).slice(0, width));
-      out.push(row(`  ${i.qty} x ${money(i.price)}`, money(i.lineTotal), width));
+      out.push(row(
+        i.unitType === "kg"
+          ? `  ${fmtWeight(i.qty)} x ${money(i.price)}/kg`
+          : `  ${i.qty} x ${money(i.price)}`,
+        money(i.lineTotal), width));
       if (i.discount) out.push(row("  discount", `-${money(i.discount)}`, width));
     }
     out.push(line);

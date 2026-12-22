@@ -132,6 +132,9 @@ class ApiClient {
       throw const ApiException(
           "Cannot reach the server. Check your connection and the API URL.");
     }
+    if (res.statusCode == 401 && await _refreshOnce()) {
+      return getText(path, query: query, businessScoped: businessScoped);
+    }
     if (res.statusCode >= 200 && res.statusCode < 300) return res.body;
     throw ApiException("Something went wrong (${res.statusCode}).",
         statusCode: res.statusCode);
@@ -141,7 +144,8 @@ class ApiClient {
       _send(() => _client.delete(_uri(path),
           headers: _headers(businessScoped: businessScoped)));
 
-  Future<dynamic> _send(Future<http.Response> Function() run) async {
+  Future<dynamic> _send(Future<http.Response> Function() run,
+      {bool allowRefreshRetry = true}) async {
     http.Response res;
     try {
       res = await run().timeout(AppConfig.requestTimeout);
@@ -151,6 +155,13 @@ class ApiClient {
     } catch (_) {
       throw const ApiException(
           "Cannot reach the server. Check your connection and the API URL.");
+    }
+
+    // Access tokens are short-lived (15 min). On 401, transparently
+    // refresh once and retry the original request instead of surfacing
+    // "Session expired" — that only shows when refresh truly fails.
+    if (res.statusCode == 401 && allowRefreshRetry && await _refreshOnce()) {
+      return _send(run, allowRefreshRetry: false);
     }
 
     dynamic decoded;
@@ -188,12 +199,30 @@ class ApiClient {
 
   /// Try to refresh the access token. Returns false when refresh is not
   /// possible (caller should send the user back to login).
+  Future<bool>? _refreshInFlight;
+
+  /// Single-flight refresh: parallel 401s share one refresh call
+  /// (refresh tokens rotate, so concurrent refreshes would invalidate
+  /// each other).
+  Future<bool> _refreshOnce() {
+    return _refreshInFlight ??= tryRefresh().whenComplete(() {
+      _refreshInFlight = null;
+    });
+  }
+
   Future<bool> tryRefresh() async {
     if (_refreshToken == null || _refreshToken!.isEmpty) return false;
     try {
-      final data = await post("/auth/refresh",
-          body: {"refreshToken": _refreshToken}, businessScoped: false);
-      final map = _asMap(data);
+      final res = await _client
+          .post(_uri("/auth/refresh"),
+              headers: const {
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+              },
+              body: jsonEncode({"refreshToken": _refreshToken}))
+          .timeout(AppConfig.requestTimeout);
+      if (res.statusCode < 200 || res.statusCode >= 300) return false;
+      final map = _asMap(jsonDecode(res.body));
       final access = map["accessToken"]?.toString();
       if (access == null || access.isEmpty) return false;
       await saveTokens(

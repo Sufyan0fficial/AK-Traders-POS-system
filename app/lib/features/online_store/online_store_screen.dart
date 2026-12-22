@@ -5,6 +5,7 @@ import "../../core/models/models.dart";
 import "../../core/state/app_state.dart";
 import "../../core/theme/app_theme.dart";
 import "../../core/utils/money.dart";
+import "../../core/utils/weight.dart";
 import "../../shared/widgets/widgets.dart";
 
 /// Online store: storefront settings (enable/disable, slug, name,
@@ -210,7 +211,7 @@ class _OnlineStoreScreenState extends State<OnlineStoreScreen> {
                         children: [
                           Expanded(
                               child: Text(
-                                  "${i.name.isEmpty ? "Item" : i.name} × ${i.quantity}")),
+                                  "${i.name.isEmpty ? "Item" : i.name} · ${Weight.qtyLabel(i.quantity, i.sellByWeight)}")),
                           Text(
                               Money.format(i.lineTotal,
                                   currency: currency),

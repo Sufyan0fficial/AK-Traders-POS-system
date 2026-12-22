@@ -6,6 +6,7 @@ import "../../core/models/models.dart";
 import "../../core/state/app_state.dart";
 import "../../core/theme/app_theme.dart";
 import "../../core/utils/money.dart";
+import "../../core/utils/weight.dart";
 import "../../shared/widgets/widgets.dart";
 
 /// Inventory tab: product list with search, add/edit/delete.
@@ -148,12 +149,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
               subtitle: Text([
                 if (p.sku.isNotEmpty) "SKU ${p.sku}",
                 if (p.barcode.isNotEmpty) p.barcode,
-                "Stock ${p.stock}",
+                if (p.sellByWeight) "Sold by weight (kg)",
+                "Stock ${Weight.qtyLabel(p.stock, p.sellByWeight)}",
               ].join(" · ")),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(Money.format(p.salePrice, currency: currency),
+                  Text(
+                      Money.format(p.salePrice, currency: currency) +
+                          (p.sellByWeight ? "/kg" : ""),
                       style: moneyTextStyle.copyWith(
                           fontWeight: FontWeight.w700, fontSize: 15)),
                   PopupMenuButton<String>(
@@ -200,6 +204,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late final _tax = TextEditingController(
       text: widget.product == null ? "0" : "${widget.product!.taxRate}");
   bool _loading = false;
+  late bool _sellByWeight = widget.product?.sellByWeight ?? false;
 
   bool get _isEdit => widget.product != null;
 
@@ -227,6 +232,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       salePrice: Money.parseToMinor(_price.text) ?? 0,
       taxRate: double.tryParse(_tax.text.trim()) ?? 0,
       stock: widget.product?.stock ?? 0,
+      sellByWeight: _sellByWeight,
+      unitType: _sellByWeight ? "kg" : "unit",
     );
     try {
       final catalog = context.read<AppState>().catalog;
@@ -277,12 +284,22 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text("Sell by weight (KG)"),
+                  subtitle: Text(_sellByWeight
+                      ? "Prices below are per KG; stock and POS quantity in kg/grams."
+                      : "Unit product. Turn on for rice, flour, sugar etc. sold by weight."),
+                  value: _sellByWeight,
+                  onChanged: (v) => setState(() => _sellByWeight = v),
+                ),
+                const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
                     Expanded(
                       child: AppTextField(
                         controller: _cost,
-                        label: "Cost price",
+                        label: _sellByWeight ? "Cost price / kg" : "Cost price",
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
                         validator: _moneyValidator,
@@ -292,7 +309,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     Expanded(
                       child: AppTextField(
                         controller: _price,
-                        label: "Sale price",
+                        label: _sellByWeight ? "Sale price / kg" : "Sale price",
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
                         validator: _moneyValidator,

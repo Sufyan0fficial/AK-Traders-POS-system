@@ -5,6 +5,7 @@ import "../../core/models/models.dart";
 import "../../core/state/app_state.dart";
 import "../../core/theme/app_theme.dart";
 import "../../core/utils/money.dart";
+import "../../core/utils/weight.dart";
 import "widgets.dart";
 
 /// Editor for document line items (purchases, quotations): pick a
@@ -66,7 +67,7 @@ class _DocumentItemsEditorState extends State<DocumentItemsEditor> {
     if (product == null) return;
     final items = [...widget.items];
     final index = items.indexWhere((i) => i.productId == product.id);
-    if (index >= 0) {
+    if (index >= 0 && !product.sellByWeight) {
       items[index] =
           items[index].copyWith(quantity: items[index].quantity + 1);
     } else {
@@ -75,6 +76,7 @@ class _DocumentItemsEditorState extends State<DocumentItemsEditor> {
         name: product.name,
         quantity: 1,
         price: widget.useCostPrice ? product.costPrice : product.salePrice,
+        sellByWeight: product.sellByWeight,
       ));
     }
     widget.onChanged(items);
@@ -118,6 +120,38 @@ class _DocumentItemsEditorState extends State<DocumentItemsEditor> {
     if (saved == true) {
       final minor = Money.parseToMinor(controller.text);
       if (minor != null) _update(index, item.copyWith(price: minor));
+    }
+    controller.dispose();
+  }
+
+  Future<void> _editWeight(int index) async {
+    final item = widget.items[index];
+    final controller =
+        TextEditingController(text: "${item.quantity}");
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text("Weight (kg) — ${item.name}"),
+        content: AppTextField(
+          controller: controller,
+          label: "Kilograms (e.g. 0.5 = 500 g)",
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text("Cancel"),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text("Save"),
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      final kg = Weight.parseToKg(controller.text);
+      if (kg != null) _update(index, item.copyWith(quantity: kg));
     }
     controller.dispose();
   }
@@ -186,17 +220,25 @@ class _DocumentItemsEditorState extends State<DocumentItemsEditor> {
               child: ListTile(
                 title: Text(item.name.isEmpty ? "Item" : item.name,
                     style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text(
-                    "${Money.format(item.price, currency: currency)} each · tap to edit price"),
+                subtitle: Text(item.sellByWeight
+                    ? "${Weight.format(item.quantity)} @ ${Money.format(item.price, currency: currency)}/kg · tap to edit"
+                    : "${Money.format(item.price, currency: currency)} each · tap to edit price"),
                 onTap: () => _editPrice(i),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    QuantityStepper(
-                      quantity: item.quantity,
-                      onChanged: (q) =>
-                          _update(i, item.copyWith(quantity: q)),
-                    ),
+                    if (item.sellByWeight)
+                      IconButton(
+                        tooltip: "Edit weight",
+                        icon: const Icon(Icons.scale_outlined),
+                        onPressed: () => _editWeight(i),
+                      )
+                    else
+                      QuantityStepper(
+                        quantity: item.quantity.round(),
+                        onChanged: (q) =>
+                            _update(i, item.copyWith(quantity: q.toDouble())),
+                      ),
                     SizedBox(
                       width: 84,
                       child: Text(

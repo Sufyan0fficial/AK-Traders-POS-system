@@ -11,6 +11,10 @@ const schema = new mongoose.Schema({
   costPrice: { type: Number, default: 0, min: 0, validate: Number.isInteger },
   salePrice: { type: Number, required: true, min: 0, validate: Number.isInteger },
   taxRateBps: { type: Number, default: 0, min: 0, max: 10000, validate: Number.isInteger },
+  // Weight-based retail: when sellByWeight, salePrice/costPrice are per KG
+  // and stock/quantities are decimal kilograms.
+  sellByWeight: { type: Boolean, default: false },
+  unitType: { type: String, enum: ["unit", "kg"], default: "unit" },
   trackStock: { type: Boolean, default: true },
   imageUrl: { type: String, default: "" },
   lowStockThreshold: { type: Number, default: null, min: 0 }, // null = business default

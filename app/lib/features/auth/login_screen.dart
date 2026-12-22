@@ -73,11 +73,10 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.point_of_sale,
-                      size: 64, color: AppColors.primary),
+                  const Center(child: AkLogo(size: 84)),
                   const SizedBox(height: AppSpacing.md),
                   const Text(
-                    "Multi Business POS",
+                    "AK Traders POS",
                     textAlign: TextAlign.center,
                     style:
                         TextStyle(fontSize: 26, fontWeight: FontWeight.w700),

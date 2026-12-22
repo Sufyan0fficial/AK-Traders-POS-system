@@ -6,6 +6,7 @@ import "../../core/models/models.dart";
 import "../../core/state/app_state.dart";
 import "../../core/theme/app_theme.dart";
 import "../../core/utils/money.dart";
+import "../../core/utils/weight.dart";
 import "../../shared/widgets/widgets.dart";
 import "sale_return_screen.dart";
 
@@ -140,7 +141,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       ..writeln("--------------------------------");
     for (final i in inv.items) {
       b.writeln(
-          "${i.name.isEmpty ? "Item" : i.name} x${i.quantity}  "
+          "${i.name.isEmpty ? "Item" : i.name} ${i.sellByWeight ? Weight.format(i.quantity) : "x${Weight.qtyLabel(i.quantity, false)}"}  "
           "${Money.format(i.lineTotal, currency: currency)}");
     }
     b
@@ -226,8 +227,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                              "${i.name.isEmpty ? "Item" : i.name}\n"
-                              "${Money.format(i.price, currency: currency)} × ${i.quantity}"),
+                              "${i.name.isEmpty ? "Item" : i.name}\n" +
+                                  (i.sellByWeight
+                                  ? "${Weight.format(i.quantity)} @ ${Money.format(i.price, currency: currency)}/kg"
+                                      : "${Money.format(i.price, currency: currency)} × ${Weight.qtyLabel(i.quantity, false)}")),
                         ),
                         Text(
                             Money.format(i.lineTotal, currency: currency),

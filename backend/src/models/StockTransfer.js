@@ -3,6 +3,7 @@ const itemSchema = new mongoose.Schema({
   productId: { type: mongoose.Schema.Types.ObjectId, ref: "Product", required: true },
   name: { type: String, default: "" },
   qty: { type: Number, required: true, min: 0 },
+  unitType: { type: String, enum: ["unit", "kg"], default: "unit" },
 }, { _id: false });
 const schema = new mongoose.Schema({
   businessId: { type: mongoose.Schema.Types.ObjectId, ref: "Business", required: true, index: true },

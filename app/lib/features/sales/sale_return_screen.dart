@@ -5,6 +5,7 @@ import "../../core/models/models.dart";
 import "../../core/state/app_state.dart";
 import "../../core/theme/app_theme.dart";
 import "../../core/utils/money.dart";
+import "../../core/utils/weight.dart";
 import "../../shared/widgets/widgets.dart";
 
 /// Sale detail + return flow, opened from sales history. Loads the
@@ -20,7 +21,7 @@ class SaleReturnScreen extends StatefulWidget {
 
 class _SaleReturnScreenState extends State<SaleReturnScreen> {
   Sale? _sale;
-  final Map<String, int> _returnQty = {}; // productId -> qty to return
+  final Map<String, double> _returnQty = {}; // productId -> qty to return
   final _reason = TextEditingController();
   bool _loading = true;
   String? _error;
@@ -68,7 +69,7 @@ class _SaleReturnScreenState extends State<SaleReturnScreen> {
     if (sale == null) return 0;
     var sum = 0;
     for (final item in sale.items) {
-      sum += item.price * (_returnQty[item.productId] ?? 0);
+      sum += (item.price * (_returnQty[item.productId] ?? 0)).round();
     }
     return sum;
   }
@@ -176,17 +177,53 @@ class _SaleReturnScreenState extends State<SaleReturnScreen> {
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w600)),
                                 subtitle: Text(
-                                    "Sold ${item.quantity} × ${Money.format(item.price, currency: currency)}"),
-                                trailing: QuantityStepper(
-                                  quantity: qty,
-                                  onChanged: (q) => setState(() {
-                                    _returnQty[item.productId] = q < 0
-                                        ? 0
-                                        : (q > item.quantity
-                                            ? item.quantity
-                                            : q);
-                                  }),
-                                ),
+                                    item.sellByWeight
+                                        ? "Sold ${Weight.format(item.quantity)} @ ${Money.format(item.price, currency: currency)}/kg"
+                                        : "Sold ${Weight.qtyLabel(item.quantity, false)} × ${Money.format(item.price, currency: currency)}"),
+                                trailing: item.sellByWeight
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            onPressed: () => setState(() {
+                                              final v = qty - 0.25;
+                                              _returnQty[item.productId] =
+                                                  v < 0 ? 0 : v;
+                                            }),
+                                            icon: const Icon(Icons
+                                                .remove_circle_outline),
+                                          ),
+                                          Text(Weight.format(qty),
+                                              style: const TextStyle(
+                                                  fontWeight:
+                                                      FontWeight.w700)),
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            onPressed: () => setState(() {
+                                              final v = qty + 0.25;
+                                              _returnQty[item.productId] =
+                                                  v > item.quantity
+                                                      ? item.quantity
+                                                      : v;
+                                            }),
+                                            icon: const Icon(
+                                                Icons.add_circle_outline),
+                                          ),
+                                        ],
+                                      )
+                                    : QuantityStepper(
+                                        quantity: qty.round(),
+                                        onChanged: (q) => setState(() {
+                                          _returnQty[item.productId] = q < 0
+                                              ? 0
+                                              : (q > item.quantity
+                                                  ? item.quantity
+                                                  : q.toDouble());
+                                        }),
+                                      ),
                               ),
                             );
                           }),

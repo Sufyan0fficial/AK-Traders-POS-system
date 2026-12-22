@@ -7,6 +7,7 @@ import { OnlineOrder } from "../models/OnlineOrder.js";
 import { Customer } from "../models/Customer.js";
 import { Notification } from "../models/Notification.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { qtyField, withQty } from "../utils/qty.js";
 import { validate } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/auth.js";
 import { requireTenant } from "../middleware/tenant.js";
@@ -98,7 +99,7 @@ publicStoreRouter.get("/store/:slug/products", asyncHandler(async (req, res) => 
   if (req.query.categoryId) filter.categoryId = req.query.categoryId;
   const [products, total] = await Promise.all([
     Product.find(filter).sort({ name: 1 }).skip(skip).limit(limit)
-      .select("name sku barcode categoryId brandId unitId salePrice taxRateBps imageUrl trackStock"),
+      .select("name sku barcode categoryId brandId unitId salePrice taxRateBps imageUrl trackStock sellByWeight unitType"),
     Product.countDocuments(filter),
   ]);
   const levels = await StockLevel.aggregate([
@@ -111,6 +112,7 @@ publicStoreRouter.get("/store/:slug/products", asyncHandler(async (req, res) => 
       _id: p._id, name: p.name, sku: p.sku, barcode: p.barcode,
       categoryId: p.categoryId, brandId: p.brandId, unitId: p.unitId,
       price: p.salePrice, taxRateBps: p.taxRateBps, imageUrl: p.imageUrl,
+      sellByWeight: !!p.sellByWeight, unitType: p.unitType || "unit",
       inStock: !p.trackStock || (stockOf.get(p._id.toString()) || 0) > 0,
       stockQuantity: p.trackStock ? (stockOf.get(p._id.toString()) || 0) : null,
     })),
@@ -124,9 +126,9 @@ const publicOrderSchema = z.object({
   customerAddress: z.string().min(1).max(500),
   customerEmail: z.string().email().optional().or(z.literal("")),
   note: z.string().max(500).optional().default(""),
-  items: z.array(z.object({
-    productId: oid, qty: z.number().positive(),
-  })).min(1).max(100),
+  items: z.array(withQty(z.object({
+    productId: oid, ...qtyField,
+  }))).min(1).max(100),
 });
 
 // Prices and tax are computed server-side from the catalog; the client

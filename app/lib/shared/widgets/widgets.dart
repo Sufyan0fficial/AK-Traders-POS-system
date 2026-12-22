@@ -39,7 +39,71 @@ class PrimaryButton extends StatelessWidget {
   }
 }
 
-class AppTextField extends StatelessWidget {
+/// AK monogram logo: interlocked A + K strokes on a teal gradient tile
+/// (brand colors: AppColors.primary teal, AppColors.secondary blue).
+class AkLogo extends StatelessWidget {
+  final double size;
+  const AkLogo({super.key, this.size = 72});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primary, AppColors.secondary],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.35),
+            blurRadius: size * 0.18,
+            offset: Offset(0, size * 0.06),
+          ),
+        ],
+      ),
+      child: CustomPaint(painter: _AkPainter()),
+    );
+  }
+}
+
+class _AkPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final stroke = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.085
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    // A: left leg up to apex, down right leg (shared stem with K).
+    final a = Path()
+      ..moveTo(w * 0.20, w * 0.78)
+      ..lineTo(w * 0.40, w * 0.24)
+      ..lineTo(w * 0.56, w * 0.78);
+    canvas.drawPath(a, stroke);
+    // A crossbar.
+    canvas.drawLine(
+        Offset(w * 0.29, w * 0.60), Offset(w * 0.48, w * 0.60), stroke);
+    // K: vertical stem + arms, overlapping the A's right leg.
+    canvas.drawLine(
+        Offset(w * 0.60, w * 0.24), Offset(w * 0.60, w * 0.78), stroke);
+    final k = Path()
+      ..moveTo(w * 0.82, w * 0.24)
+      ..lineTo(w * 0.61, w * 0.50)
+      ..lineTo(w * 0.84, w * 0.78);
+    canvas.drawPath(k, stroke);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class AppTextField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final String? hint;
@@ -64,18 +128,40 @@ class AppTextField extends StatelessWidget {
   });
 
   @override
+  State<AppTextField> createState() => _AppTextFieldState();
+}
+
+class _AppTextFieldState extends State<AppTextField> {
+  bool _revealed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final obscure = widget.obscure && !_revealed;
     return TextFormField(
-      controller: controller,
+      controller: widget.controller,
       obscureText: obscure,
-      keyboardType: keyboardType,
-      validator: validator,
-      textInputAction: textInputAction,
-      onChanged: onChanged,
+      keyboardType: widget.keyboardType,
+      validator: widget.validator,
+      textInputAction: widget.textInputAction,
+      onChanged: widget.onChanged,
       decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        prefixIcon: icon != null ? Icon(icon, size: 20) : null,
+        labelText: widget.label,
+        hintText: widget.hint,
+        prefixIcon:
+            widget.icon != null ? Icon(widget.icon, size: 20) : null,
+        // Eye toggle on password fields so users can verify typing.
+        suffixIcon: widget.obscure
+            ? IconButton(
+                tooltip: _revealed ? "Hide password" : "Show password",
+                icon: Icon(
+                  _revealed
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 20,
+                ),
+                onPressed: () => setState(() => _revealed = !_revealed),
+              )
+            : null,
       ),
     );
   }

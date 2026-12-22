@@ -45,7 +45,8 @@ export function priceItems(items, byId, priceField) {
     lineDiscounts += discount;
     taxTotal += tax;
     return {
-      productId: product._id, name: product.name, qty: i.qty, price,
+      productId: product._id, name: product.name, qty: i.qty,
+      unitType: product.sellByWeight ? "kg" : (product.unitType || "unit"), price,
       discount, taxRateBps: product.taxRateBps, tax, lineTotal: taxable + tax,
       _trackStock: product.trackStock, _product: product,
     };
@@ -96,7 +97,7 @@ export function buildReturnLines(requested, originalItems, priorReturns) {
     const orig = originalItems.find((i) => i.productId.toString() === req.productId);
     if (!orig) throw badRequest(`Product ${req.productId} was not on the original document`);
     const already = returnedQty.get(req.productId) || 0;
-    if (req.qty > orig.qty - already) {
+    if (req.qty > orig.qty - already + 1e-9) {
       throw badRequest(
         `Return qty ${req.qty} exceeds remaining ${orig.qty - already} for ${orig.name || req.productId}`
       );
@@ -106,6 +107,7 @@ export function buildReturnLines(requested, originalItems, priorReturns) {
     total += lineTotal;
     return {
       productId: orig.productId, name: orig.name, qty: req.qty,
+      unitType: orig.unitType || "unit",
       price: orig.price, lineTotal,
     };
   });

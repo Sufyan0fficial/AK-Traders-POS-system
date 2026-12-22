@@ -12,17 +12,18 @@ import { requireTenant } from "../middleware/tenant.js";
 import { requirePermission } from "../middleware/rbac.js";
 import { badRequest, notFound } from "../utils/errors.js";
 import { pageParams, paginate } from "../utils/pagination.js";
+import { qtyField, withQty } from "../utils/qty.js";
 import {
   resolveStockLocation, loadProducts, priceItems, stripInternal, applyStockLines, notifyLowStock,
 } from "./helpers.js";
 
 const oid = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
-export const saleItemSchema = z.object({
+export const saleItemSchema = withQty(z.object({
   productId: oid,
-  qty: z.number().positive(),
+  ...qtyField,
   price: z.number().int().min(0).optional(),      // minor units; defaults to product.salePrice
   discount: z.number().int().min(0).optional().default(0),
-});
+}));
 const createSchema = z.object({
   customerId: oid.nullable().optional(),
   storeId: oid.nullable().optional(),

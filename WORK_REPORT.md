@@ -84,3 +84,11 @@ flutter run -d web-server --dart-define=API_BASE_URL=http://localhost:3000/api/v
 - Compiled web build bundled into `backend/public/`; backend serves app + API same-origin.
 - Free deployment live: **https://ak-traders-pos-system.onrender.com** (Render free web service, Oregon; MongoDB Atlas free M0 cluster, database `ak_traders_pos`). Health verified `{"ok":true}`; demo business/products/customers seeded. Demo login: demo@aktraders.pk / demo12345.
 - Free-tier note: Render instance sleeps when idle; first load can take ~50s.
+
+## 13. KG weight-based modification + fixes (2026-12-22)
+- **Weight-based retail**: products gain `sellByWeight`/`unitType` (`kg`|`unit`); for weight products sale/cost price are per KG and all quantities (POS, purchases, returns, transfers, quotations, online orders, stock) are decimal kilograms. Document line items snapshot `unitType`. Thermal receipt + invoice payload show weight (e.g. `1.25 kg x 400.00/kg`, `250 g`). Flutter: product form "Sell by weight (KG)" toggle with per-KG price labels, POS weight-entry dialog (kg/g switch, 100g–5kg chips, live amount), weight formatting across cart/checkout/invoice/returns/document editor.
+- **Checkout "Validation failed" fixed**: app sent `quantity`, backend required `qty` (reproduced on live API). App now sends `qty`; backend accepts both spellings on sales/purchases/returns/transfers/quotations/online orders. Regression test added.
+- **"Session expired" fixed**: access tokens live 15 min but the app never refreshed on 401 outside startup. ApiClient now transparently refreshes (single-flight, rotation-safe) and retries the original request once; session-expired only when refresh truly fails. Request timeout raised 30s→90s for Render free-tier cold starts.
+- **Signup/login**: confirm-password match validation (already present, verified) + eye visibility toggle on all password fields.
+- **Logo**: new AK monogram (interlocked A+K, teal→blue brand gradient) in app, web favicon/PWA icons, Android launcher icons; app renamed "AK Traders POS" in manifest/labels.
+- Tests: backend 62/62 (6 new weight/checkout tests), `flutter analyze` 0 errors, web release build OK.

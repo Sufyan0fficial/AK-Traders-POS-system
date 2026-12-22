@@ -76,7 +76,9 @@ class Product {
   final int costPrice; // minor units
   final int salePrice; // minor units
   final double taxRate; // percent, e.g. 5 = 5%
-  final int stock; // current quantity if provided by API
+  final double stock; // current quantity if provided by API (kg if weight)
+  final bool sellByWeight; // salePrice/costPrice are per KG when true
+  final String unitType; // "kg" | "unit"
 
   const Product({
     required this.id,
@@ -88,6 +90,8 @@ class Product {
     this.salePrice = 0,
     this.taxRate = 0,
     this.stock = 0,
+    this.sellByWeight = false,
+    this.unitType = "unit",
   });
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -100,8 +104,14 @@ class Product {
             : j["categoryId"]),
         costPrice: _i(j["costPrice"]),
         salePrice: _i(j["salePrice"]),
-        taxRate: _d(j["taxRate"]),
-        stock: _i(j["stock"] ?? j["quantity"] ?? j["stockQuantity"]),
+        taxRate: j["taxRateBps"] != null
+            ? _d(j["taxRateBps"]) / 100
+            : _d(j["taxRate"]),
+        stock: _d(j["stock"] ?? j["quantity"] ?? j["stockQuantity"]),
+        sellByWeight: j["sellByWeight"] == true || j["unitType"] == "kg",
+        unitType: _s(j["unitType"]).isEmpty
+            ? (j["sellByWeight"] == true ? "kg" : "unit")
+            : _s(j["unitType"]),
       );
 
   Map<String, dynamic> toPayload() => {
@@ -111,7 +121,9 @@ class Product {
         if (categoryId.isNotEmpty) "categoryId": categoryId,
         "costPrice": costPrice,
         "salePrice": salePrice,
-        "taxRate": taxRate,
+        "taxRateBps": (taxRate * 100).round(),
+        "sellByWeight": sellByWeight,
+        "unitType": sellByWeight ? "kg" : unitType,
       };
 }
 
@@ -179,20 +191,25 @@ class LedgerEntry {
 class SaleItem {
   final String productId;
   final String name;
-  final int quantity;
-  final int price; // unit price, minor units
+  final double quantity; // units, or decimal KG for weight products
+  final int price; // unit / per-KG price, minor units
+  final bool sellByWeight;
 
   const SaleItem({
     required this.productId,
     required this.name,
     required this.quantity,
     required this.price,
+    this.sellByWeight = false,
   });
 
-  int get lineTotal => price * quantity;
+  int get lineTotal => (price * quantity).round();
 
+  // Backend canonical field is `qty` (sending only `quantity` caused
+  // checkout "Validation failed"); send both for compatibility.
   Map<String, dynamic> toPayload() => {
         "productId": productId,
+        "qty": quantity,
         "quantity": quantity,
         "price": price,
       };
@@ -244,17 +261,18 @@ class Sale {
 /// One line in the POS cart.
 class CartItem {
   final Product product;
-  int quantity;
+  double quantity; // units, or decimal KG for weight products
 
   CartItem({required this.product, this.quantity = 1});
 
-  int get lineTotal => product.salePrice * quantity;
+  int get lineTotal => (product.salePrice * quantity).round();
 
   SaleItem toSaleItem() => SaleItem(
         productId: product.id,
         name: product.name,
         quantity: quantity,
         price: product.salePrice,
+        sellByWeight: product.sellByWeight,
       );
 }
 
@@ -294,17 +312,19 @@ Map<String, dynamic> asItemMap(dynamic v) =>
 class DocumentItem {
   final String productId;
   final String name;
-  final int quantity;
+  final double quantity; // units, or decimal KG for weight products
   final int price;
+  final bool sellByWeight;
 
   const DocumentItem({
     required this.productId,
     this.name = "",
     required this.quantity,
     required this.price,
+    this.sellByWeight = false,
   });
 
-  int get lineTotal => price * quantity;
+  int get lineTotal => (price * quantity).round();
 
   factory DocumentItem.fromJson(Map<String, dynamic> j) => DocumentItem(
         productId: _s(j["productId"] is Map
@@ -313,7 +333,8 @@ class DocumentItem {
         name: _s(j["name"] ??
             j["productName"] ??
             (j["productId"] is Map ? (j["productId"] as Map)["name"] : "")),
-        quantity: _i(j["quantity"] ?? j["qty"]),
+        quantity: _d(j["quantity"] ?? j["qty"]),
+        sellByWeight: j["unitType"] == "kg" || j["sellByWeight"] == true,
         price: _i(j["price"] ?? j["unitPrice"] ?? j["costPrice"]),
       );
 
@@ -324,11 +345,12 @@ class DocumentItem {
         "price": price,
       };
 
-  DocumentItem copyWith({int? quantity, int? price}) => DocumentItem(
+  DocumentItem copyWith({double? quantity, int? price}) => DocumentItem(
         productId: productId,
         name: name,
         quantity: quantity ?? this.quantity,
         price: price ?? this.price,
+        sellByWeight: sellByWeight,
       );
 }
 

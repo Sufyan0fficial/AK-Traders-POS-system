@@ -7,6 +7,7 @@ import { Product } from "../models/Product.js";
 import { Store } from "../models/Store.js";
 import { Warehouse } from "../models/Warehouse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { qtyField, withQty } from "../utils/qty.js";
 import { validate } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/auth.js";
 import { requireTenant } from "../middleware/tenant.js";
@@ -67,7 +68,7 @@ export async function applyStockChange({
     { $setOnInsert: { locationType }, $inc: { quantity: delta } },
     { upsert: true, new: true }
   );
-  if (level.quantity < 0) {
+  if (level.quantity < -1e-9) { // epsilon for decimal KG arithmetic
     // Roll back the increment; negative stock is not allowed.
     await StockLevel.updateOne({ _id: level._id }, { $inc: { quantity: -delta } });
     throw conflict("Insufficient stock");
@@ -97,7 +98,7 @@ const transferSchema = z.object({
   fromLocationId: oid,
   toLocationType: z.enum(["store", "warehouse"]),
   toLocationId: oid,
-  items: z.array(z.object({ productId: oid, qty: z.number().positive() })).min(1),
+  items: z.array(withQty(z.object({ productId: oid, ...qtyField }))).min(1),
   note: z.string().optional().default(""),
 });
 
@@ -117,7 +118,7 @@ router.post("/transfers", requirePermission("inventory.adjust"), validate(transf
     const lines = items.map((i) => {
       const product = byId.get(i.productId);
       if (!product) throw notFound(`Product ${i.productId} not found in this business`);
-      return { productId: product._id, name: product.name, qty: i.qty, _trackStock: product.trackStock };
+      return { productId: product._id, name: product.name, qty: i.qty, unitType: product.sellByWeight ? "kg" : (product.unitType || "unit"), _trackStock: product.trackStock };
     });
 
     const moved = [];

@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { Sale } from "../models/Sale.js";
 import { SaleReturn } from "../models/SaleReturn.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { qtyField, withQty } from "../utils/qty.js";
 import { validate } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/auth.js";
 import { requireTenant } from "../middleware/tenant.js";
@@ -14,7 +15,7 @@ import { loadProducts, applyStockLines, buildReturnLines } from "./helpers.js";
 
 const oid = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
 const returnSchema = z.object({
-  items: z.array(z.object({ productId: oid, qty: z.number().positive() })).min(1),
+  items: z.array(withQty(z.object({ productId: oid, ...qtyField }))).min(1),
   reason: z.string().optional().default(""),
 });
 

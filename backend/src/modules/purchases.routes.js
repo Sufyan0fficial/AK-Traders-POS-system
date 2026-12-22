@@ -13,6 +13,7 @@ import { requireTenant } from "../middleware/tenant.js";
 import { requirePermission } from "../middleware/rbac.js";
 import { badRequest, notFound } from "../utils/errors.js";
 import { pageParams, paginate } from "../utils/pagination.js";
+import { qtyField, withQty } from "../utils/qty.js";
 import {
   resolveStockLocation, loadProducts, priceItems, stripInternal,
   applyStockLines, buildReturnLines,
@@ -24,19 +25,19 @@ const createSchema = z.object({
   storeId: oid.nullable().optional(),
   warehouseId: oid.nullable().optional(),
   supplierInvoiceNo: z.string().optional().default(""),
-  items: z.array(z.object({
+  items: z.array(withQty(z.object({
     productId: oid,
-    qty: z.number().positive(),
-    price: z.number().int().min(0).optional(), // unit cost; defaults to product.costPrice
+    ...qtyField, // decimal KG for weight products
+    price: z.number().int().min(0).optional(), // unit/per-KG cost; defaults to product.costPrice
     discount: z.number().int().min(0).optional().default(0),
-  })).min(1),
+  }))).min(1),
   discount: z.number().int().min(0).optional().default(0),
   paid: z.number().int().min(0).optional().default(0),
   paymentMethod: z.string().optional().default("cash"),
   note: z.string().optional().default(""),
 });
 const returnSchema = z.object({
-  items: z.array(z.object({ productId: oid, qty: z.number().positive() })).min(1),
+  items: z.array(withQty(z.object({ productId: oid, ...qtyField }))).min(1),
   reason: z.string().optional().default(""),
 });
 

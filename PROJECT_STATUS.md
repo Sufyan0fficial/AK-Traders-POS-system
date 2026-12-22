@@ -1,6 +1,6 @@
 # Project Status
 
-**Current phase:** Phase 3 backend modules built & tested (34/34); Flutter app source written (uncompiled), app UI for Phase 3 modules not yet built. The project is **not** complete; many modules remain planned (see below).
+**Current phase:** All modules built, compiled for web, deployed live (Render free + MongoDB Atlas free): https://ak-traders-pos-system.onrender.com. 2026-12-22 modification round: KG/weight-based selling, checkout + session-expired bug fixes, password eye toggle, AK logo. Backend tests 62/62, flutter analyze 0 errors. Render auto-deploy is NOT connected to GitHub (public-repo connection), so new commits need a manual deploy in the Render dashboard.
 
 ## Completed
 - Workspace inspection (2026-12-22): no existing POS code; **reference APK not found** anywhere in `~/workspace`.
