@@ -1,4 +1,7 @@
 import express from "express";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import helmet from "helmet";
 import cors from "cors";
 import { env } from "./config/env.js";
@@ -30,7 +33,7 @@ import printingRoutes from "./modules/printing.routes.js";
 
 export function createApp() {
   const app = express();
-  app.use(helmet());
+  app.use(helmet({ contentSecurityPolicy: false })); // Flutter web needs inline scripts
   app.use(cors({
     origin: env.corsOrigins.includes("*") ? true : env.corsOrigins,
   }));
@@ -77,6 +80,18 @@ export function createApp() {
   api.use("/public", publicStoreRouter); // no auth: storefront catalog + orders
   api.use("/", returnsRoutes); // /sales/:id/returns, /sale-returns
   app.use("/api/v1", api);
+
+  // Serve the Flutter web build (same origin as the API) when present.
+  const webDir = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../app/build/web"
+  );
+  if (fs.existsSync(path.join(webDir, "index.html"))) {
+    app.use(express.static(webDir));
+    app.get(/^(?!\/api\/|\/health).*/, (_req, res) =>
+      res.sendFile(path.join(webDir, "index.html"))
+    );
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -106,7 +106,7 @@ ThemeData buildAppTheme() {
         const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
       ),
     ),
-    dividerTheme: const DividerThemeData(color: AppColors.border, height: 1),
+    dividerTheme: const DividerThemeData(color: AppColors.border, thickness: 1, space: 1),
   );
 }
 

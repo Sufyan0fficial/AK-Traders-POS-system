@@ -8,3 +8,4 @@ app/.flutter-plugins*
 app/android/local.properties
 app/android/.gradle/
 .DS_Store
+.data/
