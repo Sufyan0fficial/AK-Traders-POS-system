@@ -24,6 +24,7 @@ input{width:100%;padding:11px;border:1px solid #cfd6e1;border-radius:10px;margin
 <button onclick="tab('pos',this)">POS</button>
 <button onclick="tab('inv',this)">Inventory</button>
 <button onclick="tab('cus',this)">Customers</button>
+<button onclick="tab('more',this)">More</button>
 </nav><main>
 <section id="dash"><div class="grid">
 <div class="card kpi"><span>Today's Sales</span><b id="kSales">Rs 48,250</b></div>
@@ -42,6 +43,8 @@ input{width:100%;padding:11px;border:1px solid #cfd6e1;border-radius:10px;margin
 
 <section id="inv" class="hide"><h2>Products</h2><div class="card" id="stock"></div></section>
 <section id="cus" class="hide"><h2>Customers</h2><div class="card" id="customers"></div></section>
+<section id="more" class="hide"><h2>All Modules</h2><div class="card" id="modules"></div>
+<p class="mut">✅ Built &amp; tested in backend · 📱 App screens built · 🔜 Final phase</p></section>
 </main></div>
 <script>
 const P=[["Cooking Oil 5L",2850,24],["Basmati Rice 10kg",4200,15],["Sugar 1kg",175,120],["Tea Pack 950g",1450,8],["Milk 1L",280,60],["Flour 10kg",1650,3],["Soap Bar",120,200],["Detergent 1kg",640,42]];
@@ -65,5 +68,7 @@ msg.textContent="✅ Sale completed — INV-"+String(invoices).padStart(6,"0");c
 recent.innerHTML=[["INV-000037",3250],["INV-000036",1180],["INV-000035",7640]].map(s=>`<div class="row"><span>${s[0]}</span><b>${rs(s[1])}</b></div>`).join("");
 stock.innerHTML=P.map(p=>`<div class="row"><span>${p[0]}<br><span class="mut">${rs(p[1])}</span></span><b style="color:${p[2]<10?"#dc2626":"#15803d"}">${p[2]} in stock</b></div>`).join("");
 customers.innerHTML=C.map(c=>`<div class="row"><span>${c[0]}</span><b style="color:${c[1]?"#dc2626":"#15803d"}">${c[1]?rs(c[1])+" due":"Clear"}</b></div>`).join("");
+const M=[["POS & Billing","✅📱"],["Sales & Returns","✅📱"],["Products & Inventory","✅📱"],["Purchases & Returns","✅📱"],["Suppliers & Ledgers","✅📱"],["Stock Transfers","✅📱"],["Quotations","✅📱"],["Accounting","✅📱"],["Reports","✅📱"],["HRM / Attendance / Leave","✅📱*"],["Payroll","✅📱*"],["Loans & Investors","✅📱*"],["Assets","✅📱*"],["Warranty","✅📱*"],["Production","✅📱*"],["Notifications","✅📱*"],["Business Settings","✅📱*"],["Online Store","🔜"],["AI Assistant","🔜"],["Printing / PDF Invoices","🔜"],["Barcode Scanning","🔜"]];
+modules.innerHTML=M.map(m=>`<div class="row"><span>${m[0]}</span><b>${m[1]}</b></div>`).join("")+'<p class="mut">* app screens finishing now</p>';
 renderP();
 </script></body></html>

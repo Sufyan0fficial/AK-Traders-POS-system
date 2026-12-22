@@ -7,19 +7,50 @@ import "../../core/theme/app_theme.dart";
 import "../../core/utils/money.dart";
 import "../../shared/widgets/widgets.dart";
 import "../accounting/accounting_screen.dart";
+import "../assets/assets_screen.dart";
 import "../customers/customers_screen.dart";
+import "../hrm/hrm_screen.dart";
 import "../inventory/transfer_screen.dart";
+import "../loans/loans_screen.dart";
+import "../notifications/notifications_screen.dart";
+import "../production/production_screen.dart";
 import "../purchases/purchases_screen.dart";
 import "../quotations/quotations_screen.dart";
 import "../reports/reports_screen.dart";
 import "../sales/sale_return_screen.dart";
+import "../settings/business_settings_screen.dart";
 import "../suppliers/suppliers_screen.dart";
+import "../warranty/warranty_screen.dart";
 
 /// More tab: account/business settings + entry points to modules.
 /// Modules not yet built are listed honestly as "Coming soon" — they are
 /// planned (docs/FEATURE_INVENTORY.md), not implemented.
-class MoreScreen extends StatelessWidget {
+class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
+
+  @override
+  State<MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends State<MoreScreen> {
+  int _unread = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUnread();
+  }
+
+  Future<void> _loadUnread() async {
+    try {
+      final count =
+          await context.read<AppState>().notifications.unreadCount();
+      if (!mounted) return;
+      setState(() => _unread = count);
+    } catch (_) {
+      // Badge is best-effort; the notifications screen shows errors.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -138,18 +169,83 @@ class MoreScreen extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const ReportsScreen()),
           ),
         ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.groups_outlined,
+          title: "HRM",
+          subtitle: "Employees, attendance, leaves, payroll",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const HrmScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.handshake_outlined,
+          title: "Loans & investors",
+          subtitle: "Borrowed/lent money, investor capital",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const LoansScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.precision_manufacturing_outlined,
+          title: "Assets",
+          subtitle: "Equipment, vehicles, furniture register",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AssetsScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.verified_user_outlined,
+          title: "Warranty",
+          subtitle: "Warranty register and claims",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const WarrantyScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.factory_outlined,
+          title: "Production",
+          subtitle: "Recipes (BOM) and production orders",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ProductionScreen()),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.notifications_outlined,
+          title: "Notifications",
+          subtitle: "Low-stock, due and approval alerts",
+          trailing: _unread > 0 ? "$_unread new" : null,
+          onTap: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                  builder: (_) => const NotificationsScreen()),
+            );
+            _loadUnread();
+          },
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppListRow(
+          icon: Icons.settings_outlined,
+          title: "Business settings",
+          subtitle: "Currency, tax rate, invoice prefix",
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+                builder: (_) => const BusinessSettingsScreen()),
+          ),
+        ),
         const SizedBox(height: AppSpacing.lg),
         const Text("Coming soon",
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         const SizedBox(height: AppSpacing.sm),
         ...const [
-          (Icons.groups_outlined, "HRM, attendance & payroll"),
-          (Icons.handshake_outlined, "Loans & investors"),
-          (Icons.factory_outlined, "Production management"),
           (Icons.storefront_outlined, "Online store"),
           (Icons.smart_toy_outlined, "AI assistant"),
           (Icons.print_outlined, "Printing & PDF invoices"),
-          (Icons.settings_outlined, "Business settings"),
         ].map(
           (item) => Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),

@@ -18,6 +18,12 @@ import purchasesRoutes from "./modules/purchases.routes.js";
 import returnsRoutes from "./modules/returns.routes.js";
 import quotationsRoutes from "./modules/quotations.routes.js";
 import { accountsRouter, transactionsRouter } from "./modules/accounting.routes.js";
+import { employeesRouter, attendanceRouter, leavesRouter, payrollsRouter } from "./modules/hrm.routes.js";
+import { loansRouter, investorsRouter } from "./modules/finance.routes.js";
+import { assetsRouter } from "./modules/assets.routes.js";
+import { warrantiesRouter, warrantyClaimsRouter } from "./modules/warranty.routes.js";
+import { bomsRouter, productionRouter } from "./modules/production.routes.js";
+import { notificationsRouter, settingsRouter } from "./modules/notifications.routes.js";
 
 export function createApp() {
   const app = express();
@@ -48,6 +54,19 @@ export function createApp() {
   api.use("/quotations", quotationsRoutes);
   api.use("/accounts", accountsRouter);
   api.use("/transactions", transactionsRouter);
+  api.use("/employees", employeesRouter);
+  api.use("/attendance", attendanceRouter);
+  api.use("/leaves", leavesRouter);
+  api.use("/payrolls", payrollsRouter);
+  api.use("/loans", loansRouter);
+  api.use("/investors", investorsRouter);
+  api.use("/assets", assetsRouter);
+  api.use("/warranties", warrantiesRouter);
+  api.use("/warranty-claims", warrantyClaimsRouter);
+  api.use("/boms", bomsRouter);
+  api.use("/production-orders", productionRouter);
+  api.use("/notifications", notificationsRouter);
+  api.use("/settings", settingsRouter);
   api.use("/", returnsRoutes); // /sales/:id/returns, /sale-returns
   app.use("/api/v1", api);
 

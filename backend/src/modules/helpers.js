@@ -111,3 +111,37 @@ export function buildReturnLines(requested, originalItems, priorReturns) {
   });
   return { lines, total };
 }
+
+import mongoose from "mongoose";
+import { StockLevel } from "../models/StockLevel.js";
+import { Notification } from "../models/Notification.js";
+import { Business } from "../models/Business.js";
+
+// Tenant-scoped document lookup: other businesses' ids -> 404.
+export async function findScoped(model, businessId, id, label = "Record") {
+  if (!mongoose.isValidObjectId(id)) throw notFound(`${label} not found`);
+  const doc = await model.findOne({ _id: id, businessId });
+  if (!doc) throw notFound(`${label} not found`);
+  return doc;
+}
+
+// Create a low-stock notification if total stock across locations is at or
+// below the product/business threshold. Deduped while an unread one exists.
+export async function notifyLowStock(businessId, product) {
+  if (!product?.trackStock) return;
+  const business = await Business.findById(businessId).select("lowStockThreshold");
+  const threshold = product.lowStockThreshold ?? business?.lowStockThreshold ?? 5;
+  const levels = await StockLevel.find({ businessId, productId: product._id });
+  const total = levels.reduce((s, l) => s + l.quantity, 0);
+  if (total > threshold) return;
+  const existing = await Notification.findOne({
+    businessId, type: "low_stock", refId: product._id, isRead: false,
+  });
+  if (existing) return;
+  await Notification.create({
+    businessId, type: "low_stock",
+    title: `Low stock: ${product.name}`,
+    message: `${product.name} has ${total} left (threshold ${threshold}).`,
+    refType: "product", refId: product._id,
+  });
+}

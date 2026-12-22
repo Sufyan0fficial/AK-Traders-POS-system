@@ -569,3 +569,436 @@ class ReportSummary {
     return ReportSummary(figures: figures, rows: rows);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Phase 4 models: HRM, loans/investors, assets, warranty, production,
+// notifications, business settings. Money = integer minor units.
+// ---------------------------------------------------------------------------
+
+bool _b(dynamic v) => v == true || v == 1 || _s(v).toLowerCase() == "true";
+
+String _nameOf(dynamic v) =>
+    v is Map ? _s(v["name"]) : "";
+String _idOf(dynamic v) => v is Map ? _s(v["_id"] ?? v["id"]) : _s(v);
+
+class Employee {
+  final String id;
+  final String name;
+  final String designation;
+  final String phone;
+  final String email;
+  final int salary; // monthly, minor units
+  final String joiningDate;
+  final String status;
+
+  const Employee({
+    required this.id,
+    required this.name,
+    this.designation = "",
+    this.phone = "",
+    this.email = "",
+    this.salary = 0,
+    this.joiningDate = "",
+    this.status = "",
+  });
+
+  factory Employee.fromJson(Map<String, dynamic> j) => Employee(
+        id: _s(j["id"] ?? j["_id"]),
+        name: _s(j["name"]),
+        designation: _s(j["designation"] ?? j["role"] ?? j["position"]),
+        phone: _s(j["phone"]),
+        email: _s(j["email"]),
+        salary: _i(j["baseSalary"] ?? j["salary"] ?? j["monthlySalary"]),
+        joiningDate: _s(j["joiningDate"] ?? j["joinDate"] ?? j["createdAt"]),
+        status: _s(j["status"]),
+      );
+}
+
+class AttendanceRecord {
+  final String id;
+  final String employeeId;
+  final String employeeName;
+  final String date;
+  final String checkIn;
+  final String checkOut;
+  final String status; // present | absent | late | half-day | leave
+
+  const AttendanceRecord({
+    required this.id,
+    this.employeeId = "",
+    this.employeeName = "",
+    this.date = "",
+    this.checkIn = "",
+    this.checkOut = "",
+    this.status = "",
+  });
+
+  bool get isCheckedIn => checkIn.isNotEmpty && checkOut.isEmpty;
+
+  factory AttendanceRecord.fromJson(Map<String, dynamic> j) =>
+      AttendanceRecord(
+        id: _s(j["id"] ?? j["_id"]),
+        employeeId: _idOf(j["employeeId"]),
+        employeeName:
+            _s(j["employeeName"]).isNotEmpty ? _s(j["employeeName"]) : _nameOf(j["employeeId"]),
+        date: _s(j["date"] ?? j["createdAt"]),
+        checkIn: _s(j["checkIn"] ?? j["checkInAt"]),
+        checkOut: _s(j["checkOut"] ?? j["checkOutAt"]),
+        status: _s(j["status"]),
+      );
+}
+
+class LeaveRequest {
+  final String id;
+  final String employeeId;
+  final String employeeName;
+  final String from;
+  final String to;
+  final String type;
+  final String reason;
+  final String status; // pending | approved | rejected
+
+  const LeaveRequest({
+    required this.id,
+    this.employeeId = "",
+    this.employeeName = "",
+    this.from = "",
+    this.to = "",
+    this.type = "",
+    this.reason = "",
+    this.status = "pending",
+  });
+
+  factory LeaveRequest.fromJson(Map<String, dynamic> j) => LeaveRequest(
+        id: _s(j["id"] ?? j["_id"]),
+        employeeId: _idOf(j["employeeId"]),
+        employeeName:
+            _s(j["employeeName"]).isNotEmpty ? _s(j["employeeName"]) : _nameOf(j["employeeId"]),
+        from: _s(j["from"] ?? j["fromDate"] ?? j["startDate"]),
+        to: _s(j["to"] ?? j["toDate"] ?? j["endDate"]),
+        type: _s(j["type"] ?? j["leaveType"]),
+        reason: _s(j["reason"]),
+        status: _s(j["status"]).isEmpty ? "pending" : _s(j["status"]),
+      );
+}
+
+class Payroll {
+  final String id;
+  final String employeeId;
+  final String employeeName;
+  final String period; // e.g. 2026-12
+  final int gross;
+  final int deductions;
+  final int net;
+  final String status; // pending | paid
+
+  const Payroll({
+    required this.id,
+    this.employeeId = "",
+    this.employeeName = "",
+    this.period = "",
+    this.gross = 0,
+    this.deductions = 0,
+    this.net = 0,
+    this.status = "pending",
+  });
+
+  bool get isPaid => status.toLowerCase() == "paid";
+
+  factory Payroll.fromJson(Map<String, dynamic> j) => Payroll(
+        id: _s(j["id"] ?? j["_id"]),
+        employeeId: _idOf(j["employeeId"]),
+        employeeName:
+            _s(j["employeeName"]).isNotEmpty ? _s(j["employeeName"]) : _nameOf(j["employeeId"]),
+        period: _s(j["period"] ?? j["month"] ?? j["periodStart"]).split("T").first,
+        gross: _i(j["gross"] ?? j["grossSalary"] ?? j["salary"]),
+        deductions: _i(j["deductions"] ?? j["deduction"]),
+        net: _i(j["net"] ?? j["netSalary"] ?? j["amount"]),
+        status: _s(j["status"]).isEmpty ? "pending" : _s(j["status"]),
+      );
+}
+
+class Loan {
+  final String id;
+  final String party; // lender / borrower name
+  final String direction; // taken | given
+  final int principal;
+  final int balance; // outstanding, minor units
+  final String dueDate;
+  final String note;
+  final String status;
+
+  const Loan({
+    required this.id,
+    required this.party,
+    this.direction = "taken",
+    this.principal = 0,
+    this.balance = 0,
+    this.dueDate = "",
+    this.note = "",
+    this.status = "",
+  });
+
+  factory Loan.fromJson(Map<String, dynamic> j) => Loan(
+        id: _s(j["id"] ?? j["_id"]),
+        party: _s(j["lenderName"] ?? j["party"] ?? j["name"]),
+        direction:
+            _s(j["direction"] ?? j["type"]).isEmpty ? "taken" : _s(j["direction"] ?? j["type"]),
+        principal: _i(j["principal"] ?? j["amount"]),
+        balance: _i(j["balance"] ?? j["outstanding"] ?? j["principal"] ?? j["amount"]),
+        dueDate: _s(j["dueDate"] ?? j["repaymentDate"]),
+        note: _s(j["note"] ?? j["terms"]),
+        status: _s(j["status"]),
+      );
+}
+
+class Investor {
+  final String id;
+  final String name;
+  final int investment; // minor units
+  final double sharePercent;
+  final int balance;
+  final String phone;
+
+  const Investor({
+    required this.id,
+    required this.name,
+    this.investment = 0,
+    this.sharePercent = 0,
+    this.balance = 0,
+    this.phone = "",
+  });
+
+  factory Investor.fromJson(Map<String, dynamic> j) => Investor(
+        id: _s(j["id"] ?? j["_id"]),
+        name: _s(j["name"] ?? j["party"]),
+        investment: _i(j["investmentAmount"] ?? j["investment"] ?? j["amount"]),
+        sharePercent: j["sharePercentBps"] != null ? _i(j["sharePercentBps"]) / 100 : _d(j["sharePercent"]),
+        balance: _i(j["balance"] ?? j["investmentAmount"] ?? j["investment"]),
+        phone: _s(j["phone"]),
+      );
+}
+
+class Asset {
+  final String id;
+  final String name;
+  final String category;
+  final int purchasePrice;
+  final int currentValue;
+  final String purchaseDate;
+  final String location;
+  final String status;
+
+  const Asset({
+    required this.id,
+    required this.name,
+    this.category = "",
+    this.purchasePrice = 0,
+    this.currentValue = 0,
+    this.purchaseDate = "",
+    this.location = "",
+    this.status = "",
+  });
+
+  factory Asset.fromJson(Map<String, dynamic> j) => Asset(
+        id: _s(j["id"] ?? j["_id"]),
+        name: _s(j["name"]),
+        category: _s(j["category"] ?? j["type"]),
+        purchasePrice: _i(j["purchaseCost"] ?? j["purchasePrice"] ?? j["price"]),
+        currentValue:
+            _i(j["currentValue"] ?? j["value"] ?? j["purchaseCost"] ?? j["purchasePrice"]),
+        purchaseDate: _s(j["purchaseDate"] ?? j["date"] ?? j["createdAt"]),
+        location: _s(j["location"]),
+        status: _s(j["status"]),
+      );
+}
+
+class Warranty {
+  final String id;
+  final String productName;
+  final String customerName;
+  final String serialNo;
+  final String startDate;
+  final String endDate;
+  final String status; // active | expired | claimed
+  final int claimCount;
+
+  const Warranty({
+    required this.id,
+    this.productName = "",
+    this.customerName = "",
+    this.serialNo = "",
+    this.startDate = "",
+    this.endDate = "",
+    this.status = "active",
+    this.claimCount = 0,
+  });
+
+  factory Warranty.fromJson(Map<String, dynamic> j) => Warranty(
+        id: _s(j["id"] ?? j["_id"]),
+        productName: _s(j["productName"]).isNotEmpty
+            ? _s(j["productName"])
+            : _nameOf(j["productId"]),
+        customerName: _s(j["customerName"]).isNotEmpty
+            ? _s(j["customerName"])
+            : _nameOf(j["customerId"]),
+        serialNo: _s(j["serialNo"] ?? j["serialNumber"] ?? j["serial"]),
+        startDate: _s(j["startDate"] ?? j["createdAt"]),
+        endDate: _s(j["endDate"] ?? j["expiryDate"] ?? j["validUntil"]),
+        status: _s(j["status"]).isEmpty ? "active" : _s(j["status"]),
+        claimCount: j["claims"] is List
+            ? (j["claims"] as List).length
+            : _i(j["claimCount"]),
+      );
+}
+
+/// Bill of materials: a finished product and its component items.
+class Bom {
+  final String id;
+  final String name;
+  final String productId;
+  final String productName;
+  final List<DocumentItem> components;
+
+  const Bom({
+    required this.id,
+    this.name = "",
+    this.productId = "",
+    this.productName = "",
+    this.components = const [],
+  });
+
+  factory Bom.fromJson(Map<String, dynamic> j) => Bom(
+        id: _s(j["id"] ?? j["_id"]),
+        name: _s(j["name"]),
+        productId: _idOf(j["productId"] ?? j["finishedProductId"]),
+        productName: _s(j["productName"]).isNotEmpty
+            ? _s(j["productName"])
+            : _nameOf(j["productId"] ?? j["finishedProductId"]),
+        components: (j["components"] ?? j["items"] ?? j["ingredients"]) is List
+            ? ((j["components"] ?? j["items"] ?? j["ingredients"]) as List)
+                .map((e) => DocumentItem.fromJson(asItemMap(e)))
+                .toList()
+            : const [],
+      );
+}
+
+class ProductionOrder {
+  final String id;
+  final String orderNo;
+  final String productName;
+  final int quantity;
+  final String status; // planned | in-progress | completed
+  final String createdAt;
+
+  const ProductionOrder({
+    required this.id,
+    this.orderNo = "",
+    this.productName = "",
+    this.quantity = 0,
+    this.status = "",
+    this.createdAt = "",
+  });
+
+  factory ProductionOrder.fromJson(Map<String, dynamic> j) =>
+      ProductionOrder(
+        id: _s(j["id"] ?? j["_id"]),
+        orderNo: _s(j["orderNo"] ?? j["reference"]),
+        productName: _s(j["productName"]).isNotEmpty
+            ? _s(j["productName"])
+            : _nameOf(j["finishedProductId"] ?? j["productId"]),
+        quantity: _i(j["quantity"] ?? j["qty"]),
+        status: _s(j["status"]),
+        createdAt: _s(j["createdAt"] ?? j["date"]),
+      );
+}
+
+class AppNotification {
+  final String id;
+  final String title;
+  final String body;
+  final String type;
+  final bool read;
+  final String createdAt;
+
+  const AppNotification({
+    required this.id,
+    required this.title,
+    this.body = "",
+    this.type = "",
+    this.read = false,
+    this.createdAt = "",
+  });
+
+  AppNotification copyWith({bool? read}) => AppNotification(
+        id: id,
+        title: title,
+        body: body,
+        type: type,
+        read: read ?? this.read,
+        createdAt: createdAt,
+      );
+
+  factory AppNotification.fromJson(Map<String, dynamic> j) =>
+      AppNotification(
+        id: _s(j["id"] ?? j["_id"]),
+        title: _s(j["title"]).isEmpty ? "Notification" : _s(j["title"]),
+        body: _s(j["body"] ?? j["message"] ?? j["description"]),
+        type: _s(j["type"]),
+        read: _b(j["read"] ?? j["isRead"]),
+        createdAt: _s(j["createdAt"] ?? j["date"]),
+      );
+}
+
+/// Business settings (currency, default tax, invoice numbering).
+class BusinessSettings {
+  final String currency;
+  final double taxRate; // percent, e.g. 5 = 5%
+  final String invoicePrefix;
+  final String businessName;
+  final String phone;
+  final String address;
+
+  const BusinessSettings({
+    this.currency = "PKR",
+    this.taxRate = 0,
+    this.invoicePrefix = "INV-",
+    this.businessName = "",
+    this.phone = "",
+    this.address = "",
+  });
+
+  factory BusinessSettings.fromJson(Map<String, dynamic> j) {
+    // Settings may be nested under "settings"/"taxSettings" or flat.
+    final nested = j["settings"] is Map ? asItemMap(j["settings"]) : j;
+    final tax = nested["taxSettings"] is Map
+        ? asItemMap(nested["taxSettings"])
+        : nested;
+    return BusinessSettings(
+      currency: _s(nested["currency"] ?? j["currency"]).isEmpty
+          ? "PKR"
+          : _s(nested["currency"] ?? j["currency"]),
+      taxRate: _d(tax["taxRate"] ?? tax["defaultTaxRate"] ??
+          (_i(tax["taxRateBps"]) / 100)),
+      invoicePrefix: _s(nested["invoicePrefix"] ?? j["invoicePrefix"]).isEmpty
+          ? "INV-"
+          : _s(nested["invoicePrefix"] ?? j["invoicePrefix"]),
+      businessName: _s(j["name"] ?? nested["businessName"]),
+      phone: _s(nested["phone"] ?? j["phone"]),
+      address: _s(nested["address"] ?? j["address"]),
+    );
+  }
+
+  Map<String, dynamic> toPayload() => {
+        "currency": currency,
+        "invoicePrefix": invoicePrefix,
+        "taxSettings": {"taxRate": taxRate},
+        "settings": {
+          "currency": currency,
+          "taxRate": taxRate,
+          "invoicePrefix": invoicePrefix,
+          "phone": phone,
+          "address": address,
+        },
+      };
+}

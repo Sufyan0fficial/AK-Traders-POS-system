@@ -21,19 +21,19 @@ Status key: **Planned** = scoped, not implemented. **Backend done** = API implem
 | 15 | Accounting | Journal, chart of accounts | Partial (income/expense/transfer transactions; no double-entry journal) | Brief |
 | 16 | Accounts & bank | Cash/bank accounts, transfers, reconciliation | Partial (accounts + transfers + balances; no reconciliation) | Brief |
 | 17 | Income & expenses | Categories, recurring entries | Partial (categories; no recurring) | Brief |
-| 18 | Loans & investors | Loan accounts, investor shares/profit | Planned | Brief |
-| 19 | HRM / employees | Employee records, documents | Planned | Brief |
-| 20 | Attendance & leave | Check-in/out, leave requests/approval | Planned | Brief |
-| 21 | Payroll | Salary structure, payslips, advances | Planned | Brief |
+| 18 | Loans & investors | Loan accounts, investor shares/profit | Backend done (repayments; profit/loss/withdrawal entries; no interest accrual) | Brief |
+| 19 | HRM / employees | Employee records, documents | Backend done (CRUD; no document uploads) | Brief |
+| 20 | Attendance & leave | Check-in/out, leave requests/approval | Backend done | Brief |
+| 21 | Payroll | Salary structure, payslips, advances | Backend done (generate/adjust/pay + salary expense; no PDF payslip) | Brief |
 | 22 | Reports & analytics | Sales/profit/stock/tax reports, export | Partial (dashboard/sales/profit/stock/due; no tax report/export) | Brief |
 | 23 | Online store | Storefront settings, online orders | Planned | Brief |
-| 24 | Production | BOM/recipes, production orders, costing | Planned | Brief |
-| 25 | Assets | Asset register, depreciation | Planned | Brief |
-| 26 | Warranty | Warranty registration, claims | Planned | Brief |
+| 24 | Production | BOM/recipes, production orders, costing | Backend done (BOM, stock consume/add, unit costing) | Brief |
+| 25 | Assets | Asset register, depreciation | Backend done (straight-line depreciation) | Brief |
+| 26 | Warranty | Warranty registration, claims | Backend done (register, claims lifecycle) | Brief |
 | 27 | Quotations | Quote → sale conversion | Backend done | Brief |
-| 28 | Notifications | In-app + push (low stock, dues, approvals) | Planned | Brief |
+| 28 | Notifications | In-app + push (low stock, dues, approvals) | Partial (in-app list/read + auto low-stock on sale/production; no push, no due reminders) | Brief |
 | 29 | AI assistant | Natural-language queries over business data | Planned | Brief |
 | 30 | Printing & PDF | Thermal receipts, A4 PDF invoices | Planned | Brief |
-| 31 | Business settings | Tax, currency, invoice template, roles | Partial (currency/tax fields, roles; no invoice template) | Brief |
+| 31 | Business settings | Tax, currency, invoice template, roles | Backend done (GET/PATCH /settings: tax, currency, invoice prefix applied to sales, invoice template fields, low-stock threshold) | Brief |
 
-Rows not listed as done/partial (loans/investors, HRM, attendance/leave, payroll, online store, production, assets, warranty, notifications, AI assistant, printing/PDF) remain Planned — not implemented.
+Phase 4 backend (2026-12-22) implemented HRM/attendance/leave/payroll, loans/investors, assets, warranty, production, in-app notifications, and business settings (API + tests; Flutter UI pending). Online store, AI assistant, and printing/PDF remain Planned — not implemented.

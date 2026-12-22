@@ -20,7 +20,14 @@ class AppState extends ChangeNotifier {
         quotations = QuotationService(api),
         transfers = TransferService(api),
         accounting = AccountingService(api),
-        reports = ReportsService(api);
+        reports = ReportsService(api),
+        hrm = HrmService(api),
+        loans = LoansService(api),
+        assets = AssetsService(api),
+        warranties = WarrantyService(api),
+        production = ProductionService(api),
+        notifications = NotificationsService(api),
+        settings = SettingsService(api);
 
   final ApiClient api;
   final AuthService auth;
@@ -34,6 +41,13 @@ class AppState extends ChangeNotifier {
   final TransferService transfers;
   final AccountingService accounting;
   final ReportsService reports;
+  final HrmService hrm;
+  final LoansService loans;
+  final AssetsService assets;
+  final WarrantyService warranties;
+  final ProductionService production;
+  final NotificationsService notifications;
+  final SettingsService settings;
 
   AppPhase phase = AppPhase.loading;
   User? user;
@@ -108,6 +122,20 @@ class AppState extends ChangeNotifier {
     await api.setBusinessId(business.id);
     phase = AppPhase.ready;
     if (notify) notifyListeners();
+  }
+
+  /// Reflect a currency change saved in Business settings.
+  void updateCurrentBusinessCurrency(String currency) {
+    final b = currentBusiness;
+    if (b == null || currency.isEmpty || b.currency == currency) return;
+    currentBusiness = Business(
+      id: b.id,
+      name: b.name,
+      type: b.type,
+      currency: currency,
+      role: b.role,
+    );
+    notifyListeners();
   }
 
   /// Go back to the business picker (switch business).

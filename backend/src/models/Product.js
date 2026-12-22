@@ -13,6 +13,7 @@ const schema = new mongoose.Schema({
   taxRateBps: { type: Number, default: 0, min: 0, max: 10000, validate: Number.isInteger },
   trackStock: { type: Boolean, default: true },
   imageUrl: { type: String, default: "" },
+  lowStockThreshold: { type: Number, default: null, min: 0 }, // null = business default
   warrantyMonths: { type: Number, default: 0, min: 0 },
   isActive: { type: Boolean, default: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },

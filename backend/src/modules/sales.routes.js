@@ -13,7 +13,7 @@ import { requirePermission } from "../middleware/rbac.js";
 import { badRequest, notFound } from "../utils/errors.js";
 import { pageParams, paginate } from "../utils/pagination.js";
 import {
-  resolveStockLocation, loadProducts, priceItems, stripInternal, applyStockLines,
+  resolveStockLocation, loadProducts, priceItems, stripInternal, applyStockLines, notifyLowStock,
 } from "./helpers.js";
 
 const oid = z.string().regex(/^[a-f\d]{24}$/i, "Invalid id");
@@ -63,7 +63,7 @@ export async function createSaleRecord({
   const business = await Business.findByIdAndUpdate(
     businessId, { $inc: { invoiceSeq: 1 } }, { new: true }
   );
-  const invoiceNo = `INV-${String(business.invoiceSeq).padStart(6, "0")}`;
+  const invoiceNo = `${business.invoicePrefix || "INV-"}${String(business.invoiceSeq).padStart(6, "0")}`;
 
   const sale = await Sale.create({
     businessId,
@@ -84,6 +84,10 @@ export async function createSaleRecord({
       amount: paidApplied, method: paymentMethod,
       refType: "sale-pos", refId: sale._id, createdBy: userId,
     });
+  }
+  // Best-effort low-stock notifications; never block a completed sale.
+  for (const line of lines) {
+    if (line._trackStock) await notifyLowStock(businessId, line._product).catch(() => {});
   }
   return { sale, change: Math.max(0, paid - total) };
 }

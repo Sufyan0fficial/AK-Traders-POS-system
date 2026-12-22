@@ -394,3 +394,312 @@ class ReportsService {
   Future<ReportSummary> stock() async =>
       ReportSummary.fromJson(asMap(await _api.get("/reports/stock")));
 }
+
+// ---------------------------------------------------------------------------
+// Phase 4 services. Backend endpoints are being added in parallel, so a
+// few action calls try the RESTful form first and fall back to the
+// action-endpoint form (same defensive approach as the parsers).
+// ---------------------------------------------------------------------------
+
+String _asDateTime(String v) =>
+    v.contains("T") ? v : "${v}T00:00:00.000Z";
+
+class HrmService {
+  HrmService(this._api);
+  final ApiClient _api;
+
+  Future<List<Employee>> employees() async {
+    final data = await _api.get("/employees", query: {"limit": "200"});
+    return asMapList(data).map(Employee.fromJson).toList();
+  }
+
+  Future<Employee> createEmployee({
+    required String name,
+    String designation = "",
+    String phone = "",
+    int salary = 0,
+    String? joiningDate,
+  }) async =>
+      Employee.fromJson(asMap(await _api.post("/employees", body: {
+        "name": name,
+        if (designation.isNotEmpty) "designation": designation,
+        if (phone.isNotEmpty) "phone": phone,
+        "baseSalary": salary,
+        if (joiningDate != null && joiningDate.isNotEmpty)
+          "joiningDate": joiningDate,
+      })));
+
+  /// Attendance for one day (yyyy-MM-dd). Defaults to today server-side
+  /// when the backend ignores the filter; callers filter defensively.
+  Future<List<AttendanceRecord>> attendance({String? date}) async {
+    final data = await _api.get("/attendance", query: {
+      "limit": "200",
+      if (date != null && date.isNotEmpty) "date": date,
+    });
+    return asMapList(data).map(AttendanceRecord.fromJson).toList();
+  }
+
+  Future<void> checkIn(String employeeId) async {
+    try {
+      await _api.post("/attendance/check-in",
+          body: {"employeeId": employeeId});
+    } catch (_) {
+      await _api.post("/attendance", body: {
+        "employeeId": employeeId,
+        "date": DateTime.now().toIso8601String(),
+        "checkIn": DateTime.now().toIso8601String(),
+        "status": "present",
+      });
+    }
+  }
+
+  Future<void> checkOut(String employeeId) async {
+    try {
+      await _api.post("/attendance/check-out",
+          body: {"employeeId": employeeId});
+    } catch (_) {
+      await _api.post("/attendance", body: {
+        "employeeId": employeeId,
+        "date": DateTime.now().toIso8601String(),
+        "checkOut": DateTime.now().toIso8601String(),
+        "status": "present",
+      });
+    }
+  }
+
+  Future<List<LeaveRequest>> leaves() async {
+    final data = await _api.get("/leaves", query: {"limit": "100"});
+    return asMapList(data).map(LeaveRequest.fromJson).toList();
+  }
+
+  Future<LeaveRequest> requestLeave({
+    required String employeeId,
+    required String from,
+    required String to,
+    String type = "casual",
+    String reason = "",
+  }) async =>
+      LeaveRequest.fromJson(asMap(await _api.post("/leaves", body: {
+        "employeeId": employeeId,
+        "fromDate": _asDateTime(from),
+        "toDate": _asDateTime(to),
+        "type": type,
+        if (reason.isNotEmpty) "reason": reason,
+      })));
+
+  Future<void> setLeaveStatus(String leaveId, String status) =>
+      _api.post("/leaves/$leaveId/${status == "approved" ? "approve" : "reject"}");
+
+  Future<List<Payroll>> payrolls({String? period}) async {
+    final data = await _api.get("/payrolls", query: {"limit": "200"});
+    final all = asMapList(data).map(Payroll.fromJson).toList();
+    if (period == null || period.isEmpty) return all;
+    return all.where((p) => p.period.startsWith(period)).toList();
+  }
+
+  /// Generate payroll rows for a period (yyyy-MM) from employee salaries.
+  Future<void> generatePayroll(String period) async {
+    final parts = period.split("-");
+    final year = int.tryParse(parts.first) ?? DateTime.now().year;
+    final month =
+        parts.length > 1 ? int.tryParse(parts[1]) ?? 1 : 1;
+    final start = DateTime.utc(year, month, 1);
+    final end = DateTime.utc(year, month + 1, 0);
+    await _api.post("/payrolls/generate", body: {
+      "periodStart": start.toIso8601String(),
+      "periodEnd": end.toIso8601String(),
+    });
+  }
+
+  Future<void> markPayrollPaid(String payrollId) =>
+      _api.post("/payrolls/$payrollId/pay", body: {});
+}
+
+class LoansService {
+  LoansService(this._api);
+  final ApiClient _api;
+
+  Future<List<Loan>> loans() async {
+    final data = await _api.get("/loans", query: {"limit": "100"});
+    return asMapList(data).map(Loan.fromJson).toList();
+  }
+
+  Future<Loan> createLoan({
+    required String party,
+    required String direction, // taken | given
+    required int principal,
+    String? dueDate,
+    String note = "",
+  }) async =>
+      Loan.fromJson(asMap(await _api.post("/loans", body: {
+        "lenderName": party,
+        "principal": principal,
+        if (dueDate != null && dueDate.isNotEmpty) "dueDate": dueDate,
+        if (note.isNotEmpty) "note": note,
+      })));
+
+  Future<void> repayLoan(String loanId, int amount) =>
+      _api.post("/loans/$loanId/repayments", body: {"amount": amount});
+
+  Future<List<Investor>> investors() async {
+    final data = await _api.get("/investors", query: {"limit": "100"});
+    return asMapList(data).map(Investor.fromJson).toList();
+  }
+
+  Future<Investor> createInvestor({
+    required String name,
+    required int investment,
+    double sharePercent = 0,
+    String phone = "",
+  }) async =>
+      Investor.fromJson(asMap(await _api.post("/investors", body: {
+        "name": name,
+        "investmentAmount": investment,
+        "sharePercentBps": (sharePercent * 100).round(),
+        if (phone.isNotEmpty) "phone": phone,
+      })));
+
+  /// Record a payout / partial return of investment (minor units).
+  Future<void> repayInvestor(String investorId, int amount) =>
+      _api.post("/investors/$investorId/entries",
+          body: {"type": "withdrawal", "amount": amount});
+}
+
+class AssetsService {
+  AssetsService(this._api);
+  final ApiClient _api;
+
+  Future<List<Asset>> assets() async {
+    final data = await _api.get("/assets", query: {"limit": "200"});
+    return asMapList(data).map(Asset.fromJson).toList();
+  }
+
+  Future<Asset> createAsset({
+    required String name,
+    String category = "",
+    required int purchasePrice,
+    String location = "",
+  }) async =>
+      Asset.fromJson(asMap(await _api.post("/assets", body: {
+        "name": name,
+        if (category.isNotEmpty) "category": category,
+        "purchaseCost": purchasePrice,
+        "usefulLifeMonths": 60,
+        if (location.isNotEmpty) "location": location,
+      })));
+}
+
+class WarrantyService {
+  WarrantyService(this._api);
+  final ApiClient _api;
+
+  Future<List<Warranty>> warranties() async {
+    final data = await _api.get("/warranties", query: {"limit": "200"});
+    return asMapList(data).map(Warranty.fromJson).toList();
+  }
+
+  Future<Warranty> registerWarranty({
+    required String productId,
+    String? customerId,
+    String serialNo = "",
+    required int months,
+  }) async =>
+      Warranty.fromJson(asMap(await _api.post("/warranties", body: {
+        "productId": productId,
+        if (customerId != null && customerId.isNotEmpty)
+          "customerId": customerId,
+        if (serialNo.isNotEmpty) "serialNumber": serialNo,
+        "months": months,
+      })));
+
+  Future<void> addClaim(String warrantyId, String issue) =>
+      _api.post("/warranties/$warrantyId/claims", body: {"issue": issue});
+}
+
+class ProductionService {
+  ProductionService(this._api);
+  final ApiClient _api;
+
+  Future<List<Bom>> boms() async {
+    final data = await _api.get("/boms", query: {"limit": "100"});
+    return asMapList(data).map(Bom.fromJson).toList();
+  }
+
+  Future<Bom> createBom({
+    required String name,
+    required String productId,
+    required List<DocumentItem> components,
+  }) async =>
+      Bom.fromJson(asMap(await _api.post("/boms", body: {
+        "name": name,
+        "finishedProductId": productId,
+        "items": components
+            .map((i) => {"productId": i.productId, "qty": i.quantity})
+            .toList(),
+      })));
+
+  Future<List<ProductionOrder>> orders() async {
+    final data =
+        await _api.get("/production-orders", query: {"limit": "100"});
+    return asMapList(data).map(ProductionOrder.fromJson).toList();
+  }
+
+  /// Create a production order: consume BOM components, add finished stock.
+  Future<ProductionOrder> createOrder({
+    required String bomId,
+    required int quantity,
+  }) async =>
+      ProductionOrder.fromJson(
+          asMap(await _api.post("/production-orders", body: {
+        "bomId": bomId,
+        "qty": quantity,
+      })));
+}
+
+class NotificationsService {
+  NotificationsService(this._api);
+  final ApiClient _api;
+
+  Future<List<AppNotification>> notifications() async {
+    final data = await _api.get("/notifications", query: {"limit": "100"});
+    return asMapList(data).map(AppNotification.fromJson).toList();
+  }
+
+  Future<int> unreadCount() async {
+    try {
+      final data = await _api.get("/notifications/unread-count");
+      final map = asMap(data);
+      final count = map["count"] ?? map["unread"] ?? map["unreadCount"];
+      if (count is num) return count.round();
+    } catch (_) {
+      // Fall through to counting the list.
+    }
+    final list = await notifications();
+    return list.where((n) => !n.read).length;
+  }
+
+  Future<void> markRead(String id) =>
+      _api.patch("/notifications/$id/read");
+
+  Future<void> markAllRead(List<AppNotification> unread) async {
+    try {
+      await _api.post("/notifications/read-all");
+    } catch (_) {
+      for (final n in unread) {
+        await markRead(n.id);
+      }
+    }
+  }
+}
+
+class SettingsService {
+  SettingsService(this._api);
+  final ApiClient _api;
+
+  Future<BusinessSettings> settings() async =>
+      BusinessSettings.fromJson(asMap(await _api.get("/settings")));
+
+  Future<BusinessSettings> updateSettings(BusinessSettings s) async =>
+      BusinessSettings.fromJson(
+          asMap(await _api.patch("/settings", body: s.toPayload())));
+}

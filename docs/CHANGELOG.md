@@ -33,3 +33,16 @@
 - Reports: `GET /reports/sales` (by-day + returns + net, date filters), `/reports/profit` (revenue ex-tax − COGS at current costPrice − expenses + other income), `/reports/stock` (value at cost/sale, low-stock), `/reports/due` (customer + supplier dues). Dashboard report unchanged.
 - Tests: new `tests/modules.test.js` (18 tests) incl. tenant isolation for purchases/accounting and cashier RBAC denials. `npm test` → **34/34 passing** (16 existing + 18 new). Vitest set to run test files serially (each spins its own in-memory MongoDB).
 - Not built: HRM/payroll, loans/investors, production, online store, assets, warranty, notifications, AI assistant, printing/PDF, tax report/export, PO workflow, recurring transactions, reconciliation.
+
+## 2026-12-22 — Backend Phase 4 modules (HRM, loans/investors, assets, warranty, production, notifications, settings)
+- HRM: employees CRUD, attendance check-in/out (one record per employee/day), leave requests with approve/reject, payroll generation per period (idempotent), payslip adjustment (allowances/deductions/advance), mark-paid with optional salary expense transaction.
+- Loans & investors: loan CRUD + repayments (balance, auto-close, overpay rejected); investor CRUD + investment/profit/loss/withdrawal entries with balance tracking.
+- Assets: register CRUD + straight-line depreciation (`GET /assets/:id/depreciation?asOf=`).
+- Warranty: registration (product warrantyMonths default, expiry computed), claims with status lifecycle; expired/void warranties reject claims.
+- Production: BOM/recipes CRUD; production orders consume raw stock, add finished stock (rollback on insufficient stock), total/unit costing from raw costPrice.
+- Notifications: in-app list/unread-count/mark-read/read-all; auto low-stock notification after sales and production (threshold per product or business, deduped while unread). No push.
+- Business settings: `GET/PATCH /settings` (tax, currency, invoice prefix now used in sale invoice numbers, invoice template fields, low-stock threshold); write requires business.manage.
+- New permissions: assets.manage, warranty.view/manage, production.view/manage, notifications.view.
+- Tests: new `tests/phase4.test.js` (11 tests) incl. tenant isolation spot-checks; `npm test` → **45/45 passing** (34 existing + 11 new).
+- Not built: online store, AI assistant, printing/PDF, push notifications, loan interest accrual, PDF payslips. Flutter UI for Phase 4 pending.
+- Flutter Phase 4 screens (source, uncompiled): HRM (employees/attendance/leaves/payroll), loans & investors, assets, warranty + claims, production (BOMs + orders), notifications with More-tab unread badge, business settings. More tab Planned list reduced to online store, AI assistant, printing/PDF.

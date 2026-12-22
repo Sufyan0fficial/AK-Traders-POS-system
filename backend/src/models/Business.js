@@ -8,6 +8,9 @@ const schema = new mongoose.Schema({
   taxSettings: { type: Object, default: {} },
   logoUrl: { type: String, default: "" },
   settings: { type: Object, default: {} },
+  invoicePrefix: { type: String, default: "INV-" },
+  invoiceTemplate: { type: Object, default: {} }, // header/footer/terms for printing
+  lowStockThreshold: { type: Number, default: 5, min: 0 },
   invoiceSeq: { type: Number, default: 0 }, // per-business invoice counter
   purchaseSeq: { type: Number, default: 0 },
   quotationSeq: { type: Number, default: 0 },
