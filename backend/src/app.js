@@ -1,0 +1,48 @@
+import express from "express";
+import helmet from "helmet";
+import cors from "cors";
+import { env } from "./config/env.js";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import authRoutes from "./modules/auth.routes.js";
+import businessesRoutes from "./modules/businesses.routes.js";
+import {
+  storesRouter, warehousesRouter, categoriesRouter, brandsRouter, unitsRouter,
+} from "./modules/catalog.routes.js";
+import productsRoutes from "./modules/products.routes.js";
+import inventoryRoutes from "./modules/inventory.routes.js";
+import { customersRouter, suppliersRouter } from "./modules/parties.routes.js";
+import salesRoutes from "./modules/sales.routes.js";
+import paymentsRoutes from "./modules/payments.routes.js";
+import reportsRoutes from "./modules/reports.routes.js";
+
+export function createApp() {
+  const app = express();
+  app.use(helmet());
+  app.use(cors({
+    origin: env.corsOrigins.includes("*") ? true : env.corsOrigins,
+  }));
+  app.use(express.json({ limit: "2mb" }));
+
+  app.get("/health", (_req, res) => res.json({ ok: true }));
+
+  const api = express.Router();
+  api.use("/auth", authRoutes);
+  api.use("/businesses", businessesRoutes);
+  api.use("/stores", storesRouter);
+  api.use("/warehouses", warehousesRouter);
+  api.use("/categories", categoriesRouter);
+  api.use("/brands", brandsRouter);
+  api.use("/units", unitsRouter);
+  api.use("/products", productsRoutes);
+  api.use("/inventory", inventoryRoutes);
+  api.use("/customers", customersRouter);
+  api.use("/suppliers", suppliersRouter);
+  api.use("/sales", salesRoutes);
+  api.use("/payments", paymentsRoutes);
+  api.use("/reports", reportsRoutes);
+  app.use("/api/v1", api);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
