@@ -17,3 +17,5 @@
 - Money as integer minor units everywhere. All business queries scoped by `businessId`; cross-tenant ids → 404, non-members → 403.
 - `.env.example`, Dockerfile, README. Tests: vitest + supertest + mongodb-memory-server, **16/16 passing** (auth, refresh rotation/multi-device, membership, RBAC cashier restrictions, POS totals/stock/due, due collection + ledger, tenant isolation, dashboard).
 - Not built: purchases/returns, sale returns, quotations, stock transfers, accounting, HRM/payroll, loans/investors, assets, warranty, production, online store, notifications, AI assistant, printing/PDF, password-reset email (endpoint returns not-configured), OpenAPI spec.
+
+- 2026-12-22: Pushed to https://github.com/Sufyan0fficial/AK-Traders-POS-system (main).
